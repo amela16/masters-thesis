@@ -204,14 +204,26 @@ zennit's ResNetCanonizer for timm instead of torchvision ResNets.
 ##### `mthesis.explainable.lrp.lrp`
 
 ```python
-lrp(model: nn.Module, x: torch.Tensor, low: torch.Tensor, high: torch.Tensor) -> tuple[torch.Tensor, float]
+lrp(model: nn.Module, x: torch.Tensor, low: torch.Tensor, high: torch.Tensor, layer_map: Sequence[tuple[tuple[type[nn.Module], ...], Hook]] = ()) -> tuple[torch.Tensor, float]
 ```
 
 EpsilonGammaBox LRP of the scalar output, seeded with the output itself.
 
-``low``/``high`` are the per-pixel input bounds of the ZBox input rule.
+``low``/``high`` are the per-pixel input bounds of the ZBox input rule;
+``layer_map`` rules take precedence over the composite's own.
 Returns the (C, H, W) relevance and its conservation gap
 |sum(relevance) - f(x)|, the share absorbed by biases and stabilizers.
+
+##### `mthesis.explainable.lrp.lrp_batch`
+
+```python
+lrp_batch(model: nn.Module, x: torch.Tensor, low: torch.Tensor, high: torch.Tensor, layer_map: Sequence[tuple[tuple[type[nn.Module], ...], Hook]] = ()) -> tuple[torch.Tensor, torch.Tensor]
+```
+
+:func:`lrp` of every sample of a batch: (B, C, H, W) relevance and (B,) gaps.
+
+Each sample's relevance depends only on its own forward pass, as long as
+the model mixes no samples (eval mode).
 
 #### `mthesis.explainable.mlp_clever_hans`
 
@@ -224,6 +236,16 @@ Two questions, both asked of the model itself rather than of a concept probe:
                  blank image with and without the square
     attribution  IG, GradientShap and LRP heatmaps of the predicted-class logit
                  and the share of positive relevance inside the square
+
+##### `mthesis.explainable.mlp_clever_hans.Behaviour`
+
+Bases: <code>[BaseModel](#pydantic.BaseModel)</code>
+
+Digit accuracy and, per class, shares of its images by predicted digit.
+
+``<cls>_correct``: predicted digit in the class, ``<cls>_true_correct``:
+predicted digit is the label. A digit in neither class is incorrect for
+both, but counts in neither ``neg_as_pos`` nor ``pos_as_neg``.
 
 ##### `mthesis.explainable.mlp_clever_hans.ClassLogit`
 
@@ -246,10 +268,10 @@ attribute(method: Method, model: nn.Module, x: torch.Tensor, samples: int, seed:
 ##### `mthesis.explainable.mlp_clever_hans.behaviour_metrics`
 
 ```python
-behaviour_metrics(pred: torch.Tensor, labels: torch.Tensor, pos: set[int], neg: set[int]) -> tuple[float, float, float]
+behaviour_metrics(pred: torch.Tensor, labels: torch.Tensor, pos: set[int], neg: set[int]) -> Behaviour
 ```
 
-Accuracy, share of negatives read as positive, share of positives read as negative.
+Digit accuracy and the error split of each class, see ``Behaviour``.
 
 ##### `mthesis.explainable.mlp_clever_hans.blank_inputs`
 
@@ -262,10 +284,10 @@ An all-black image (in normalized units) without and with the square.
 ##### `mthesis.explainable.mlp_clever_hans.closed_set_logits`
 
 ```python
-closed_set_logits(model: MLP, images: torch.Tensor, digits: list[int]) -> torch.Tensor
+closed_set_logits(model: MLP, images: torch.Tensor, digits: list[int], steering: tuple[torch.Tensor, int] | None = None) -> torch.Tensor
 ```
 
-Logits of the given digits only, in the model's own device.
+Logits of the given digits only, optionally with a (vector, layer) added to the activations.
 
 ##### `mthesis.explainable.mlp_clever_hans.collect`
 
@@ -310,10 +332,18 @@ Softmax mass of the positive digits among the experiment's digits.
 ##### `mthesis.explainable.mlp_clever_hans.predict`
 
 ```python
-predict(model: MLP, images: torch.Tensor, digits: list[int]) -> torch.Tensor
+predict(model: MLP, images: torch.Tensor, digits: list[int], steering: tuple[torch.Tensor, int] | None = None) -> torch.Tensor
 ```
 
 Predicted digit per image, the argmax over the experiment's digits.
+
+##### `mthesis.explainable.mlp_clever_hans.share`
+
+```python
+share(hit: torch.Tensor, among: torch.Tensor) -> float
+```
+
+Share of ``among`` where ``hit`` holds.
 
 ##### `mthesis.explainable.mlp_clever_hans.square_share`
 
@@ -652,6 +682,50 @@ calculate_model_accuracies(model_path: Path, data_loaders: tuple[DataLoader, Dat
 @param device: device
 @return: accuracy
 
+###### `mthesis.metrics.probe_comparison.acc_table.stitching_table`
+
+```python
+stitching_table(preds: dict[str, torch.Tensor], labels: torch.Tensor, target: str = 'Target') -> pd.DataFrame
+```
+
+Top-1 accuracy and agreement with ``target`` per model, from predictions on the same images.
+
+##### `mthesis.metrics.probe_comparison.concept_vector_accuracy`
+
+Concept vectors scored as pos-vs-neg classifiers: ``pred = X @ v.T + b > 0``.
+
+###### `mthesis.metrics.probe_comparison.concept_vector_accuracy.calibrate`
+
+```python
+calibrate(vectors: dict[str, ConceptVector], acts: dict[str, np.ndarray], y: np.ndarray) -> dict[str, ConceptVector]
+```
+
+Diff-of-means vectors (bias 0 by construction) get the midpoint bias; logistic ones keep theirs.
+
+###### `mthesis.metrics.probe_comparison.concept_vector_accuracy.classifier_metrics`
+
+```python
+classifier_metrics(X: np.ndarray, y: np.ndarray, v: np.ndarray, b: np.ndarray) -> tuple[float, float, float, float]
+```
+
+Accuracy, share of negatives read as positive, share of positives read as negative, ROC-AUC.
+
+###### `mthesis.metrics.probe_comparison.concept_vector_accuracy.midpoint_bias`
+
+```python
+midpoint_bias(v: np.ndarray, X: np.ndarray, y: np.ndarray) -> np.ndarray
+```
+
+Bias that puts the boundary halfway between the projected class means.
+
+###### `mthesis.metrics.probe_comparison.concept_vector_accuracy.scored_on`
+
+```python
+scored_on(vector: str) -> str
+```
+
+The model whose activations a vector reads: ``*_S`` the source's, all others the target's.
+
 ##### `mthesis.metrics.probe_comparison.cosine_sim_table`
 
 ###### `mthesis.metrics.probe_comparison.cosine_sim_table.cos_sim_vectors`
@@ -695,19 +769,6 @@ moves anything) without paying for causal sweeps along maps that only
 differ in conditioning. Base keys are always kept: they are the
 target-native ceiling and the random control every panel is read against.
 
-##### `mthesis.metrics.resnet_eval.resnet_accuracies`
-
-```python
-resnet_accuracies(run_idx: int, params: Params, paths: dict[str, Path], save_dir: Path) -> pd.DataFrame
-```
-
-Source/target/stitched garbage-truck accuracy + rank for one run.
-
-Feeds the clean/watermark breakdown table (``aggregated_acc_breakdown.csv``,
-the overview's "Acc + g-truck rank" table). The overview's top "Model
-Accuracy" bar chart instead reads :func:`resnet_multiclass_accuracy`'s
-genuine 1000-way ImageNet accuracy.
-
 ##### `mthesis.metrics.resnet_eval.resnet_clf_steering`
 
 ```python
@@ -728,26 +789,6 @@ Returns ``{"alphas", "curves", "tow_acc", "gtruck_rank"}`` where ``curves``
 is the fraction driven to garbage truck per concept vector (the quantity the
 overview's ``model_steering.npz`` plots).
 
-##### `mthesis.metrics.resnet_eval.resnet_multiclass_accuracy`
-
-```python
-resnet_multiclass_accuracy(run_idx: int, params: Params, paths: dict[str, Path], save_dir: Path, n_per_class: int = 5, seed: int = 0) -> pd.DataFrame
-```
-
-Full 1000-way ImageNet top-1 accuracy: source / target / stitched.
-
-Unlike :func:`resnet_accuracies` (garbage-truck-only, on the experiment's
-own watermarked image pool), this measures general classification ability
-on a stratified sample of the shared cluster ImageNet TEST split (see
-:func:`mthesis.preprocess.load_images.imagenet_multiclass_test_paths`). The
-sample is fixed across runs (same ``seed``) so run-to-run variance only
-comes from the Stitched model (its affine map differs per run); Source and
-Target are computed once per experiment config and cached (see
-:func:`_source_target_multiclass_acc`) since they never change run to run.
-
-Feeds the overview's top "Model Accuracy" bar chart
-(``aggregated_acc_models.csv``).
-
 ##### `mthesis.metrics.resnet_eval.steer_keys`
 
 ```python
@@ -758,17 +799,75 @@ Remove v_S and vmean_S from concept vectors
 
 #### `mthesis.metrics.steering`
 
+##### `mthesis.metrics.steering.clever_hans_removal`
+
+Steer the Clever Hans square out of a target MLP with a square probe fitted on a source MLP.
+
+The square probe is the diff-of-means of the same images with and without the
+square, so it encodes the artifact alone. It is fitted on a source model's
+activations, pushed forward through an affine map into the target's layer and
+added there, as in model steering: ``h' = h + alpha * v / |v|``, so alpha < 0
+removes the square and alpha > 0 adds it.
+
+###### `mthesis.metrics.steering.clever_hans_removal.fit_maps`
+
+```python
+fit_maps(src_acts: np.ndarray, tgt_acts: np.ndarray, device: torch.device) -> dict[str, np.ndarray]
+```
+
+Linear part A of the orthogonal, least-squares and identity map from source to target activations.
+
+###### `mthesis.metrics.steering.clever_hans_removal.layer_activations`
+
+```python
+layer_activations(model: MLP, images: torch.Tensor, layer_idx: int) -> np.ndarray
+```
+
+Post-ReLU activations of ``layer_idx`` for all images.
+
+###### `mthesis.metrics.steering.clever_hans_removal.removal_rows`
+
+```python
+removal_rows(model: MLP, conditions: dict[str, torch.Tensor], labels: torch.Tensor, vectors: dict[str, ConceptVector], alphas: np.ndarray, layer_idx: int, digits: list[int], pos: set[int], neg: set[int], meta: tuple[str, int]) -> list[RemovalRow]
+```
+
+Behaviour of the steered model per vector, alpha and test condition; ``meta`` is (concept, run).
+
+###### `mthesis.metrics.steering.clever_hans_removal.select_alpha`
+
+```python
+select_alpha(frame: pd.DataFrame) -> pd.DataFrame
+```
+
+Test rows at the alpha with the best validation accuracy per vector and condition; ties go to the smallest |alpha|.
+
+###### `mthesis.metrics.steering.clever_hans_removal.square_probe`
+
+```python
+square_probe(clean_acts: np.ndarray, stamped_acts: np.ndarray) -> ConceptVector
+```
+
+Diff-of-means probe for 'has the square' on paired activations.
+
+###### `mthesis.metrics.steering.clever_hans_removal.transfer_probe`
+
+```python
+transfer_probe(probe: ConceptVector, maps: dict[str, np.ndarray]) -> dict[str, ConceptVector]
+```
+
+The probe pushed forward through every map, named fwd_<map>.
+
 ##### `mthesis.metrics.steering.model_steering`
 
 ###### `mthesis.metrics.steering.model_steering.compute_model_steering`
 
 ```python
-compute_model_steering(concept_vectors: dict[str, tuple[np.ndarray, np.ndarray]], tgt_model_path: Path, mnist_loaders: tuple[DataLoader, DataLoader, DataLoader], experiment: Experiment, tgt_layer_idx: int, n_alphas: int = 80, device: torch.device = torch.device('cuda'), restrict_to_experiment: bool = True) -> dict
+compute_model_steering(concept_vectors: dict[str, tuple[np.ndarray, np.ndarray]], model_path: Path, mnist_loaders: tuple[DataLoader, DataLoader, DataLoader], experiment: Experiment, layer_idx: int, n_alphas: int = 80, device: torch.device = torch.device('cuda'), restrict_to_experiment: bool = True) -> dict
 ```
 
 baseline: #example.pos / (#example.pos / #example.neg)
-Steer the target model on MNIST test images along each unit-length
-concept direction, scaled by alpha, at the specified target layer.
+Steer the model on MNIST test images along each unit-length
+concept direction, scaled by alpha, at the specified layer.
 
 ##### `mthesis.metrics.steering.model_steering_resnet`
 
@@ -1218,8 +1317,9 @@ load_resnet(name: str, device: torch.device, input_size: int = RESNET_INPUT_SIZE
 
 Load a pretrained timm ResNet (eval mode) with its inference transform.
 
-The transform is the checkpoint's own, except for the input resolution,
-which is forced to ``input_size`` -- see :data:`RESNET_INPUT_SIZE`.
+The transform is the checkpoint's own (or tv's, see
+:func:`resnet_preprocessing`), except for the input resolution, which is
+forced to ``input_size`` -- see :data:`RESNET_INPUT_SIZE`.
 
 ###### `mthesis.models.vision_models.resnet.load_vision_model_config`
 
@@ -1228,6 +1328,22 @@ load_vision_model_config(name: str) -> dict
 ```
 
 Read one ``params/resnet/vision_model/<name>.yaml`` source/target config.
+
+###### `mthesis.models.vision_models.resnet.preprocessing_suffix`
+
+```python
+preprocessing_suffix() -> str
+```
+
+Path suffix that keeps activations and ckpts of the two preprocessings apart.
+
+###### `mthesis.models.vision_models.resnet.resnet_preprocessing`
+
+```python
+resnet_preprocessing() -> ResnetPreprocessing
+```
+
+Inference transform of every ResNet: each checkpoint's own, or tv's for all, from $RESNET_PREPROCESSING.
 
 ###### `mthesis.models.vision_models.resnet.run_stages`
 
@@ -1400,6 +1516,16 @@ with the box exceeds ``min_overlap * token_area`` (0 -> any overlap).
 
 #### `mthesis.preprocess.compute_activations`
 
+##### `mthesis.preprocess.compute_activations.ImageList`
+
+```python
+ImageList(paths: list[Path], transform: Transform) -> None
+```
+
+Bases: <code>[Dataset](#torch.utils.data.Dataset)[[Tensor](#torch.Tensor)]</code>
+
+Transformed images, in path order.
+
 ##### `mthesis.preprocess.compute_activations.binary_loader`
 
 ```python
@@ -1440,10 +1566,10 @@ Memoised on the cut layer: the first run pays the cost, later runs reuse it.
 ##### `mthesis.preprocess.compute_activations.predict_labels`
 
 ```python
-predict_labels(model: nn.Module, transform: Transform, paths: list[Path], device: torch.device, batch_size: int = 32) -> torch.Tensor
+predict_labels(models: dict[str, nn.Module], transform: Transform, paths: list[Path], device: torch.device, batch_size: int = 64, num_workers: int = 4) -> dict[str, torch.Tensor]
 ```
 
-Top-1 class index per image, no watermark stamping (CPU tensor, N).
+Top-1 class index per image for every model, no watermark stamping (CPU tensors, N).
 
 ##### `mthesis.preprocess.compute_activations.predict_on_samples`
 
@@ -1769,21 +1895,6 @@ Local directory holding the clean images of one ImageNet class.
 the HF split ``"train"`` -> ``imagenet_train`` and ``"validation"`` ->
 ``imagenet_val``.
 
-##### `mthesis.preprocess.load_images.imagenet_multiclass_test_paths`
-
-```python
-imagenet_multiclass_test_paths(n_per_class: int = 5, seed: int = 0, root: Path | None = None) -> list[tuple[Path, int]]
-```
-
-Stratified sample of the shared cluster ImageNet TEST split.
-
-``root`` (default ``IMAGENET_TORCHVISION_ROOT / "test"``) is
-ImageFolder-style: one subdirectory per WNID. Each image is labelled with
-its canonical ImageNet-1k class index (see :func:`_imagenet_wnid_to_idx`),
-so the label lines up with pretrained model logits. Used for the
-full 1000-way source/stitched/target accuracy in the ResNet overview
-(see :func:`mthesis.metrics.resnet_eval.resnet_multiclass_accuracy`).
-
 ##### `mthesis.preprocess.load_images.list_class_image_paths`
 
 ```python
@@ -1958,6 +2069,108 @@ Fit and save the logistic (CAV) probe and the diff-of-means probe.
 
 Parameters shared by the MLP stages and by the ResNet stages.
 
+###### `mthesis.run.common.parameters.CleanReferenceParameters`
+
+Bases: <code>[MlpStageParameters](#mthesis.run.common.parameters.MlpStageParameters)</code>
+
+Stages that compare the Clever Hans MLPs with clean ones, which are read and never retrained.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.arch_key`
+
+```python
+arch_key() -> str
+```
+
+The ckpts subtree name for this source/target pair.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.clean_models_from`
+
+```python
+clean_models_from: str = 'ckpts/mlp_idx2/{pair}/{experiment}/vary_data_fix_models'
+```
+
+Run folder of the clean reference models; '{pair}' and '{experiment}' expand as in models_from.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.clean_run_dir`
+
+```python
+clean_run_dir(experiment: str, run_idx: int) -> Path
+```
+
+Folder of the clean models of one run.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.experiment`
+
+```python
+experiment: str = 'all'
+```
+
+Binary concept to run (see mthesis.experiments.concepts), or 'all'.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.experiment_names`
+
+```python
+experiment_names() -> list[str]
+```
+
+The concepts this run covers.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.normalize_a`
+
+```python
+normalize_a: bool = False
+```
+
+Fit A on L2-row-normalized activations; every stage then uses the '..._normalized' ckpts subtree.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.output_dir`
+
+```python
+output_dir() -> Path
+```
+
+Root of every file the MLP stages write for this source/target pair.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.runs`
+
+```python
+runs: list[NonNegativeInt] | None = None
+```
+
+Run indices to evaluate (default: all runs in the config).
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.src_arch`
+
+```python
+src_arch: str = 'mlp_128_64_32'
+```
+
+Source architecture: name of a params/mlp/vision_model/<name>.yaml file. Must match across stages.
+
+####### `mthesis.run.common.parameters.CleanReferenceParameters.tgt_arch`
+
+```python
+tgt_arch: str = 'mlp_128_64_32'
+```
+
+Target architecture: name of a params/mlp/vision_model/<name>.yaml file. Must match across stages.
+
 ###### `mthesis.run.common.parameters.MlpStageParameters`
 
 Bases: <code>[StageParameters](#mthesis.run.common.stage.StageParameters)</code>
@@ -2125,6 +2338,15 @@ cut_layer: CutLayer = 3
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
 
+####### `mthesis.run.common.parameters.ResnetEvalStageParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
 ####### `mthesis.run.common.parameters.ResnetEvalStageParameters.eval_clean_neg_frac`
 
 ```python
@@ -2212,6 +2434,15 @@ cut_layer: CutLayer = 3
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
 
+####### `mthesis.run.common.parameters.ResnetStageParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
 ####### `mthesis.run.common.parameters.ResnetStageParameters.model_names`
 
 ```python
@@ -2294,7 +2525,7 @@ Rerun even when a cached result for these parameters exists.
 ##### `mthesis.run.config.activation_files`
 
 ```python
-activation_files(activation_root: Path, src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage', eval_clean_neg_frac: float | None = None, eval_probe_pool: ProbePool | None = None) -> dict[str, Path]
+activation_files(activation_root: Path, src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage', eval_clean_neg_frac: float | None = None, eval_probe_pool: ProbePool | None = None, cv_classes: CvClasses = 'garbage_truck') -> dict[str, Path]
 ```
 
 Stage 1's .h5 outputs for one model pair, keyed the way later stages expect.
@@ -2307,6 +2538,9 @@ pool. Keeping them separate is what lets several probe variants be scored on
 one shared eval file: ROC-AUC is only comparable across probes when the
 negative pool it is measured against is identical, since an easier negative
 pool raises AUC on its own.
+
+A non-default ``cv_classes`` tags the cv and val files alike, so such a run
+never writes a file a garbage-truck run reads.
 
 The A files hold clean multi-class ImageNet tokens with no probe labels at
 all, so they stay shared across every pool and the expensive ImageNet
@@ -2331,12 +2565,20 @@ Fail fast if a previous stage's outputs are missing.
 ##### `mthesis.run.config.ckpts_output_dir`
 
 ```python
-ckpts_output_dir(src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, normalized: bool = False, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage') -> Path
+ckpts_output_dir(src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, normalized: bool = False, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage', cv_classes: CvClasses = 'garbage_truck') -> Path
 ```
 
-ckpts/resnet/<pool>/<src_model>_<tgt_model>_<src_idx>_<tgt_idx>[_normalized]_<pool>
+ckpts/resnet[_tvprep]/<pool>[_trucks]/<src_model>_<tgt_model>_<src_idx>_<tgt_idx>[_normalized]_<pool>[_trucks]
 
 with ``<pool>`` one of ``coverage`` / ``cleanneg<frac>`` / ``image``
+
+##### `mthesis.run.config.cv_classes_suffix`
+
+```python
+cv_classes_suffix(cv_classes: CvClasses = 'garbage_truck') -> str
+```
+
+Path tag of the probe's training classes; untagged for garbage truck so existing runs keep their paths.
 
 ##### `mthesis.run.config.extra_map_files`
 
@@ -2452,7 +2694,7 @@ the seed alone).
 ##### `mthesis.run.config.write_extra_maps_config`
 
 ```python
-write_extra_maps_config(output_dir: Path, specs: ExtraMapSpecs, params_path: Path, vision_model: str, src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage', eval_clean_neg_frac: float | None = None, eval_probe_pool: ProbePool | None = None) -> Path
+write_extra_maps_config(output_dir: Path, specs: ExtraMapSpecs, params_path: Path, vision_model: str, src_model: str, tgt_model: str, src_idx: int, tgt_idx: int, clean_neg_frac: float = 0.0, probe_pool: ProbePool = 'coverage', eval_clean_neg_frac: float | None = None, eval_probe_pool: ProbePool | None = None, cv_classes: CvClasses = 'garbage_truck') -> Path
 ```
 
 Write a resolved-config audit file next to one spec's fitted extra maps.
@@ -2554,8 +2796,8 @@ another run folder and never retrained. Layer indices do not matter here, so
 the layer 2 and layer 3 configs share these results. Writes under
 ``<run folder>/clever_hans/``:
 
-    behaviour.csv        accuracy, negatives read as positive and positives read
-                         as negative on the clean, stamped and swapped test sets
+    behaviour.csv        accuracy and per-class error split (``Behaviour``) on
+                         the clean, stamped and swapped test sets
     blank.csv            prediction on a blank image with and without the square
     heatmap_square.csv   share of positive relevance inside the square per image
     heatmap_summary.csv  that share averaged per model, method and input kind
@@ -2564,7 +2806,7 @@ the layer 2 and layer 3 configs share these results. Writes under
 
 ###### `mthesis.run.mlp.run_clever_hans_mlp.CleverHansMlpParameters`
 
-Bases: <code>[MlpStageParameters](#mthesis.run.common.parameters.MlpStageParameters)</code>
+Bases: <code>[CleanReferenceParameters](#mthesis.run.common.parameters.CleanReferenceParameters)</code>
 
 ####### `mthesis.run.mlp.run_clever_hans_mlp.CleverHansMlpParameters.arch_key`
 
@@ -2589,6 +2831,14 @@ clean_models_from: str = 'ckpts/mlp_idx2/{pair}/{experiment}/vary_data_fix_model
 ```
 
 Run folder of the clean reference models; '{pair}' and '{experiment}' expand as in models_from.
+
+####### `mthesis.run.mlp.run_clever_hans_mlp.CleverHansMlpParameters.clean_run_dir`
+
+```python
+clean_run_dir(experiment: str, run_idx: int) -> Path
+```
+
+Folder of the clean models of one run.
 
 ####### `mthesis.run.mlp.run_clever_hans_mlp.CleverHansMlpParameters.experiment`
 
@@ -2733,6 +2983,62 @@ plot_heatmaps(images: torch.Tensor, kinds: list[str], maps: dict[str, np.ndarray
 ```
 
 One row per input kind, a column per model and method; one symmetric scale per row and method.
+
+##### `mthesis.run.mlp.run_concept_vector_accuracy_mlp`
+
+Accuracy of the concept vectors on the clean, stamped and swapped MNIST test sets.
+
+Run after the transfer pipeline of a Clever Hans config. Scores the concept
+vectors of the Clever Hans run folder and of the clean one (``clean_models_from``)
+as pos-vs-neg classifiers on the pos and neg test digits: ``*_S`` on the
+source's activations, every other vector on the target's. Logistic probes keep
+their fitted bias; diff-of-means probes, stored with bias 0, get the midpoint
+between the projected class means of the training split their model saw (the
+square on the positives for Clever Hans, no square for clean). Writes under
+``<run folder>/clever_hans/``:
+
+    concept_accuracy.csv  accuracy, negatives read as positive, positives read
+                          as negative and ROC-AUC per model, vector and test set
+
+###### `mthesis.run.mlp.run_concept_vector_accuracy_mlp.evaluate_concept`
+
+```python
+evaluate_concept(name: str, params_in: ConceptVectorAccuracyMlpParameters) -> None
+```
+
+Concept-vector accuracy of all runs of one concept.
+
+###### `mthesis.run.mlp.run_concept_vector_accuracy_mlp.evaluate_model`
+
+```python
+evaluate_model(params: Params, paths: dict[str, Path], train_images: torch.Tensor, y_train: np.ndarray, conditions: dict[str, torch.Tensor], y_test: np.ndarray) -> list[tuple[str, str, tuple[float, float, float, float]]]
+```
+
+(vector, condition, metrics) of every concept vector of one run folder.
+
+###### `mthesis.run.mlp.run_concept_vector_accuracy_mlp.evaluate_run`
+
+```python
+evaluate_run(params: Params, params_in: ConceptVectorAccuracyMlpParameters, run_idx: int) -> list[ConceptAccuracyRow]
+```
+
+Every concept vector of the Clever Hans and the clean run folder on every test set.
+
+###### `mthesis.run.mlp.run_concept_vector_accuracy_mlp.main`
+
+```python
+main(params: ConceptVectorAccuracyMlpParameters) -> None
+```
+
+MLP Clever Hans stage: concept-vector accuracy on clean, stamped and swapped test sets.
+
+###### `mthesis.run.mlp.run_concept_vector_accuracy_mlp.pos_neg`
+
+```python
+pos_neg(images: torch.Tensor, labels: torch.Tensor, params: Params) -> tuple[torch.Tensor, torch.Tensor]
+```
+
+The images of the pos and neg digits only.
 
 ##### `mthesis.run.mlp.run_evaluate_watermark_class_confusion`
 
@@ -2900,6 +3206,233 @@ Dump one MLP's post-ReLU activations at ``layer_idx``, with its inputs and label
 Iterate the loaders **unshuffled** so source/target rows stay aligned for
 affine-map fitting.
 
+##### `mthesis.run.mlp.run_lrp_mlp`
+
+LRP heatmaps of the native and transferred concept vectors of the MLP pair.
+
+Run after ``mthesis.run.mlp.run_train_cavs_affinemaps_mlp``. Every head is a
+model front up to the cut layer with a concept vector as linear head
+(:class:`~mthesis.explainable.mlp_zero_or_one_explanations.StitchedClassifier`):
+
+    v_S / vmean_S                   source probe / diff-of-means on the source front
+    v_T / vmean_T                   target probe / diff-of-means on the target front
+    v_fwd_ortho / v_fwd_ls          source probe through A_ortho / A_ls, target front
+    vmean_fwd_ortho / vmean_fwd_ls  source diff-of-means through A_ortho / A_ls
+
+Writes under ``<run folder>/lrp/``, or ``lrp_testset/`` with ``n_per_class=null``
+(every pos and neg test image, no pngs):
+
+    heatmaps.npz             images, labels and per head the ``(N, 28, 28)``
+                             heatmaps, the logits and the decision threshold
+    heatmap_cosine_sims.csv  per image and head pair the cosine and Spearman's
+                             rho of the two heatmaps
+    img<i>_digit<d>.png      input image and one heatmap per head, each titled
+                             with the class its head predicts (red when wrong)
+
+and ``heatmap_cosine_sims_summary.csv`` (mean and std over images and runs per
+pair) in the same-named folder next to the runs.
+
+Logistic heads read positive above logit 0. Diff-of-means heads, stored with
+bias 0, read positive above the midpoint of their class-mean logits on the pos
+and neg training images (stamped like the models saw them), as in
+``mthesis.run.mlp.run_concept_vector_accuracy_mlp``.
+
+###### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters`
+
+Bases: <code>[StageParameters](#mthesis.run.common.stage.StageParameters)</code>
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.add_artifact`
+
+```python
+add_artifact: bool = False
+```
+
+Stamp the test images with the corner square (Clever Hans models).
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.experiment`
+
+```python
+experiment: str = 'all'
+```
+
+Binary concept to run (see mthesis.experiments.concepts), or 'all'.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.n_per_class`
+
+```python
+n_per_class: PositiveInt | None = 10
+```
+
+Test images explained per digit; null: every pos and neg test image, no pngs.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.pair`
+
+```python
+pair: str = 'mlp_128_64_32_mlp_128_64_32'
+```
+
+Architecture pair folder under root.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.params_path`
+
+```python
+params_path: Path = Path('params/mlp/vary_data_fix_models.json')
+```
+
+Params JSON the runs under root were produced with (run folder, layer, seeds).
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.root`
+
+```python
+root: Path = Path('ckpts/mlp_idx2')
+```
+
+Checkpoint root holding one <src>_<tgt> folder per architecture pair.
+
+####### `mthesis.run.mlp.run_lrp_mlp.LrpMlpParameters.runs`
+
+```python
+runs: list[NonNegativeInt] | None = None
+```
+
+Run indices to explain (default: all runs in the config).
+
+###### `mthesis.run.mlp.run_lrp_mlp.build_heads`
+
+```python
+build_heads(params: Params, paths: dict[str, Path]) -> dict[str, StitchedClassifier]
+```
+
+Every head of ``HEADS``; the ``_S`` heads run on the source front.
+
+###### `mthesis.run.mlp.run_lrp_mlp.centered_ranks`
+
+```python
+centered_ranks(maps: np.ndarray) -> np.ndarray
+```
+
+Per-image pixel ranks minus their mean, so their row cosine is Spearman's rho.
+
+###### `mthesis.run.mlp.run_lrp_mlp.explain_run`
+
+```python
+explain_run(params: Params, params_in: LrpMlpParameters, run_idx: int, paths: dict[str, Path]) -> pd.DataFrame
+```
+
+Heatmaps, similarities and figures of one run; returns the similarities.
+
+###### `mthesis.run.mlp.run_lrp_mlp.explained_images`
+
+```python
+explained_images(params: Params, run_idx: int, n_per_class: int | None, add_artifact: bool) -> tuple[torch.Tensor, torch.Tensor]
+```
+
+The first ``n_per_class`` test images per digit, or all pos and neg ones.
+
+###### `mthesis.run.mlp.run_lrp_mlp.head_logits`
+
+```python
+head_logits(head: StitchedClassifier, images: torch.Tensor) -> np.ndarray
+```
+
+Concept logit of every image.
+
+###### `mthesis.run.mlp.run_lrp_mlp.heatmap_sims`
+
+```python
+heatmap_sims(maps: dict[str, np.ndarray], labels: torch.Tensor, positive: np.ndarray, run: int) -> pd.DataFrame
+```
+
+Per image and head pair the cosine and Spearman's rho of the two heatmaps.
+
+###### `mthesis.run.mlp.run_lrp_mlp.is_positive`
+
+```python
+is_positive(labels: torch.Tensor, params: Params) -> np.ndarray
+```
+
+Whether each label is a positive digit.
+
+###### `mthesis.run.mlp.run_lrp_mlp.lrp_maps`
+
+```python
+lrp_maps(head: StitchedClassifier, images: torch.Tensor) -> tuple[np.ndarray, float]
+```
+
+(N, 28, 28) LRP heatmaps of one head and the largest conservation gap.
+
+###### `mthesis.run.mlp.run_lrp_mlp.main`
+
+```python
+main(params_in: LrpMlpParameters) -> None
+```
+
+LRP heatmaps and their similarities, every run of every concept.
+
+###### `mthesis.run.mlp.run_lrp_mlp.plot_image`
+
+```python
+plot_image(image: np.ndarray, heatmaps: dict[str, np.ndarray], preds: dict[str, bool], digit: int, positive: bool, save_path: Path) -> None
+```
+
+Input and one heatmap per head titled with its prediction, each on its own symmetric scale.
+
+###### `mthesis.run.mlp.run_lrp_mlp.pos_neg`
+
+```python
+pos_neg(images: torch.Tensor, labels: torch.Tensor, params: Params) -> tuple[torch.Tensor, torch.Tensor]
+```
+
+The images and labels of pos and neg digits only.
+
+###### `mthesis.run.mlp.run_lrp_mlp.row_cosine`
+
+```python
+row_cosine(a: np.ndarray, b: np.ndarray) -> np.ndarray
+```
+
+Cosine of every row pair of two (N, D) arrays; NaN where a row is zero.
+
+###### `mthesis.run.mlp.run_lrp_mlp.summarize`
+
+```python
+summarize(sims: pd.DataFrame) -> pd.DataFrame
+```
+
+Mean and std over images and runs per head pair, in ``PAIRS`` order.
+
+###### `mthesis.run.mlp.run_lrp_mlp.threshold`
+
+```python
+threshold(name: str, train_logits: np.ndarray, train_pos: np.ndarray) -> float
+```
+
+Logit above which a head reads positive.
+
+###### `mthesis.run.mlp.run_lrp_mlp.train_pos_neg`
+
+```python
+train_pos_neg(params: Params, run_idx: int, add_artifact: bool) -> tuple[torch.Tensor, np.ndarray]
+```
+
+Pos and neg training images and whether each is positive.
+
 ##### `mthesis.run.mlp.run_metrics_mlp`
 
 Pipeline stage 4: compute the transfer metrics.
@@ -2922,8 +3455,18 @@ computes and saves:
   digits the models were trained on (experiment.model_digits).
 * Model accuracy -- source, target and every stitched model (one per affine
   map), evaluated on the digits the models were trained on.
+* Stitching -- test-split top-1 accuracy of target, source and every stitched
+  model, plus their agreement with the target, from one set of predictions.
 
 Next: ``mthesis.run.mlp.run_explainmethods_mlp``.
+
+###### `mthesis.run.mlp.run_metrics_mlp.compute_stitching`
+
+```python
+compute_stitching(src_model: Path, tgt_model: Path, map_paths: dict[str, Path], src_layer_idx: int, tgt_layer_idx: int, test_loader: DataLoader, device: torch.device) -> pd.DataFrame
+```
+
+Top-1 accuracy and agreement with the target of target, source and one stitched model per map.
 
 ###### `mthesis.run.mlp.run_metrics_mlp.main`
 
@@ -2971,6 +3514,303 @@ main(params: MetricsPlotsMlpParameters) -> None
 ```
 
 MLP pipeline stage 6: aggregate metrics + render overview.
+
+##### `mthesis.run.mlp.run_remove_clever_hans_mlp`
+
+Remove the Clever Hans effect from the Clever Hans target MLP by steering.
+
+Run after the transfer pipeline of a Clever Hans config. A diff-of-means square
+probe (same images with vs without the square) is fitted on the Clever Hans
+source and on the clean source, pushed forward through an affine map into the
+Clever Hans target's layer and added there with strength alpha. Reference
+vectors: the square probe fitted on the target itself and a random direction.
+Also steers with the pipeline's concept diff-of-means (``vmean_T`` and
+``vmean_fwd_<map>`` for ``CONCEPT_MAPS``). Writes under
+``<run folder>/clever_hans/``:
+
+    removal.csv           accuracy and per-class error split (``Behaviour``)
+                          on the clean, stamped and swapped val and test
+                          sets, per vector and alpha (alpha < 0 removes the
+                          square, or for a vmean steers towards the negative
+                          class)
+    removal_selected.csv  per vector and condition the alpha with the best
+                          val accuracy and the test rows there
+
+###### `mthesis.run.mlp.run_remove_clever_hans_mlp.concept_vmeans`
+
+```python
+concept_vmeans(paths: dict[str, Path]) -> dict[str, ConceptVector]
+```
+
+The pipeline's concept diff-of-means: the target's own and the source's pushed forward.
+
+###### `mthesis.run.mlp.run_remove_clever_hans_mlp.evaluate_concept`
+
+```python
+evaluate_concept(name: str, params_in: RemoveCleverHansMlpParameters) -> None
+```
+
+Removal sweep of all runs of one concept.
+
+###### `mthesis.run.mlp.run_remove_clever_hans_mlp.evaluate_run`
+
+```python
+evaluate_run(params: Params, params_in: RemoveCleverHansMlpParameters, run_idx: int) -> pd.DataFrame
+```
+
+Removal sweep of one run on the val and the test split.
+
+###### `mthesis.run.mlp.run_remove_clever_hans_mlp.main`
+
+```python
+main(params: RemoveCleverHansMlpParameters) -> None
+```
+
+MLP Clever Hans removal stage.
+
+###### `mthesis.run.mlp.run_remove_clever_hans_mlp.removal_vectors`
+
+```python
+removal_vectors(params: Params, train_images: torch.Tensor, train_labels: torch.Tensor, sources: dict[str, MLP], target: MLP) -> dict[str, ConceptVector]
+```
+
+Square probes of each source transferred to the target, plus the target's own and a random one.
+
+##### `mthesis.run.mlp.run_source_model_steering_mlp`
+
+Steer the source MLP along its own concept vectors.
+
+The own-model reference for the target-model steering of ``run_metrics_mlp``:
+the same alpha sweep, run on the source model at the source layer along the
+source-space directions v_S, vmean_S and a norm-matched random v_S_random, so
+no affine map is involved. For every source/target pair folder under ``root``
+and every run, writes next to the target sweep:
+
+    run_<i>_<experiment>_model_steering_source.npz
+
+Needs the source model, probe and vmean of each run (stages 1-3), so it runs
+where those ran (the cluster).
+
+###### `mthesis.run.mlp.run_source_model_steering_mlp.SourceModelSteeringMlpParameters`
+
+Bases: <code>[CliParameters](#mthesis.run.common.cli.CliParameters)</code>
+
+####### `mthesis.run.mlp.run_source_model_steering_mlp.SourceModelSteeringMlpParameters.experiment`
+
+```python
+experiment: str = 'all'
+```
+
+Binary concept to run (see mthesis.experiments.concepts), or 'all'.
+
+####### `mthesis.run.mlp.run_source_model_steering_mlp.SourceModelSteeringMlpParameters.params_path`
+
+```python
+params_path: Path = Path('params/mlp/vary_data_fix_models.json')
+```
+
+Params JSON the runs under root were produced with (run folder, layer, seeds).
+
+####### `mthesis.run.mlp.run_source_model_steering_mlp.SourceModelSteeringMlpParameters.root`
+
+```python
+root: Path = Path('ckpts/mlp_idx2')
+```
+
+Checkpoint root holding one <src>_<tgt> folder per architecture pair.
+
+###### `mthesis.run.mlp.run_source_model_steering_mlp.main`
+
+```python
+main(args: SourceModelSteeringMlpParameters) -> None
+```
+
+Source-model steering for every pair and run under root.
+
+###### `mthesis.run.mlp.run_source_model_steering_mlp.source_vectors`
+
+```python
+source_vectors(paths: dict[str, Path]) -> dict[str, ConceptVector]
+```
+
+v_S, vmean_S and a norm-matched random v_S_random.
+
+##### `mthesis.run.mlp.run_stitched_classifier_mlp`
+
+Heatmaps of diff-of-means probes stitched onto the source and target MLPs.
+
+Run after ``mthesis.run.mlp.run_train_cavs_affinemaps_mlp``. Every head is the
+front of a model up to the cut layer with a concept vector as linear head
+(:class:`~mthesis.explainable.mlp_zero_or_one_explanations.StitchedClassifier`):
+
+    src        source front + vmean_S
+    tgt        target front + vmean_T
+    fwd_<map>  target front + vmean_S forward-transferred through A_<map>
+    geo_<map>  target front + vmean_S geometry-transferred through A_<map>
+
+IG, GradientShap and LRP explain each head's logit on stamped test images and
+the blank stamped image. Writes under ``<run folder>/stitched_classifier/``:
+
+    run_<i>_heatmaps.npz             images, kinds and one heatmap array per
+                                     head and method (``<head>_<method>``)
+    run_<i>_<transfer>_<method>.png  one positive, one negative and the blank
+                                     image; src, tgt and a column per map
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters`
+
+Bases: <code>[MlpStageParameters](#mthesis.run.common.parameters.MlpStageParameters)</code>
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.arch_key`
+
+```python
+arch_key() -> str
+```
+
+The ckpts subtree name for this source/target pair.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.experiment`
+
+```python
+experiment: str = 'all'
+```
+
+Binary concept to run (see mthesis.experiments.concepts), or 'all'.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.experiment_names`
+
+```python
+experiment_names() -> list[str]
+```
+
+The concepts this run covers.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.n_per_digit`
+
+```python
+n_per_digit: PositiveInt = 3
+```
+
+Stamped test images explained per digit.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.normalize_a`
+
+```python
+normalize_a: bool = False
+```
+
+Fit A on L2-row-normalized activations; every stage then uses the '..._normalized' ckpts subtree.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.output_dir`
+
+```python
+output_dir() -> Path
+```
+
+Root of every file the MLP stages write for this source/target pair.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.runs`
+
+```python
+runs: list[NonNegativeInt] | None = None
+```
+
+Run indices to explain (default: all runs in the config).
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.samples`
+
+```python
+samples: PositiveInt = 256
+```
+
+Integrated-gradients steps and GradientShap samples per heatmap.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.src_arch`
+
+```python
+src_arch: str = 'mlp_128_64_32'
+```
+
+Source architecture: name of a params/mlp/vision_model/<name>.yaml file. Must match across stages.
+
+####### `mthesis.run.mlp.run_stitched_classifier_mlp.StitchedClassifierMlpParameters.tgt_arch`
+
+```python
+tgt_arch: str = 'mlp_128_64_32'
+```
+
+Target architecture: name of a params/mlp/vision_model/<name>.yaml file. Must match across stages.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.build_heads`
+
+```python
+build_heads(params: Params, paths: dict[str, Path]) -> dict[str, StitchedClassifier]
+```
+
+vmean_S on the source front, vmean_T and every transferred vmean_S on the target front.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.explain_concept`
+
+```python
+explain_concept(name: str, params_in: StitchedClassifierMlpParameters) -> None
+```
+
+Heatmaps and figures of every run of one concept.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.explain_heads`
+
+```python
+explain_heads(heads: dict[str, StitchedClassifier], images: torch.Tensor, samples: int, seed: int) -> dict[str, np.ndarray]
+```
+
+``{<head>_<method>: (N, 28, 28)}`` heatmaps of every head, method and image.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.main`
+
+```python
+main(params: StitchedClassifierMlpParameters) -> None
+```
+
+IG, GradientShap and LRP heatmaps of stitched diff-of-means heads.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.map_names`
+
+```python
+map_names(paths: dict[str, Path]) -> list[str]
+```
+
+Every affine map of the run, ortho and ls first.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.plot_run`
+
+```python
+plot_run(out_dir: Path, run_idx: int, images: torch.Tensor, kinds: list[str], maps: dict[str, np.ndarray], names: list[str]) -> None
+```
+
+One figure per transfer and method.
+
+###### `mthesis.run.mlp.run_stitched_classifier_mlp.plot_transfer`
+
+```python
+plot_transfer(images: torch.Tensor, kinds: list[str], maps: dict[str, np.ndarray], columns: list[str], title: str, save_path: Path) -> None
+```
+
+One row per input kind, a column per head; each panel on its own symmetric scale.
 
 ##### `mthesis.run.mlp.run_train_cavs_affinemaps_mlp`
 
@@ -3346,6 +4186,15 @@ cut_layer: CutLayer = 3
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
 
+####### `mthesis.run.resnet.run_explainmethods_resnet.ExplainMethodsResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
 ####### `mthesis.run.resnet.run_explainmethods_resnet.ExplainMethodsResnetParameters.maps`
 
 ```python
@@ -3608,6 +4457,15 @@ cut_layer: CutLayer = 3
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
 
+####### `mthesis.run.resnet.run_generate_activation_files_resnet.GenerateActivationsResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
 ####### `mthesis.run.resnet.run_generate_activation_files_resnet.GenerateActivationsResnetParameters.eval_clean_neg_frac`
 
 ```python
@@ -3667,6 +4525,22 @@ vision_model: str = 'resnet18'
 
 Name of a params/resnet/vision_model/<name>.yaml file.
 
+###### `mthesis.run.resnet.run_generate_activation_files_resnet.a_activations`
+
+```python
+a_activations(src_model: str, tgt_model: str, cut_idx: int) -> tuple[Path, Path]
+```
+
+Return one pair's source and target A files, extracting any not on this node.
+
+###### `mthesis.run.resnet.run_generate_activation_files_resnet.cv_paths_and_split`
+
+```python
+cv_paths_and_split(cv_classes: CvClasses) -> tuple[list[Path], np.ndarray]
+```
+
+Probe training images and their train/val/test folds.
+
 ###### `mthesis.run.resnet.run_generate_activation_files_resnet.main`
 
 ```python
@@ -3674,6 +4548,14 @@ main(params: GenerateActivationsResnetParameters) -> None
 ```
 
 ResNet pipeline stage 1: generate activation files.
+
+###### `mthesis.run.resnet.run_generate_activation_files_resnet.val_paths_and_split`
+
+```python
+val_paths_and_split(cv_classes: CvClasses) -> tuple[list[Path], np.ndarray]
+```
+
+Held-out ImageNet-val eval images and their val/test folds.
 
 ##### `mthesis.run.resnet.run_lrp_resnet`
 
@@ -3742,6 +4624,15 @@ cut_layer: CutLayer = 3
 ```
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_metrics_resnet.MetricsResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
 
 ####### `mthesis.run.resnet.run_metrics_resnet.MetricsResnetParameters.eval_clean_neg_frac`
 
@@ -3827,15 +4718,15 @@ compute_roc_table_val(concept_vectors: dict, source_val_h5: Path, target_val_h5:
 
 ROC-AUC on the imagenet garbage-truck val/test splits (with and without watermark on it).
 
-###### `mthesis.run.resnet.run_metrics_resnet.compute_stitching_agreement`
+###### `mthesis.run.resnet.run_metrics_resnet.compute_stitching`
 
 ```python
-compute_stitching_agreement(src_model: torch.nn.Module, src_transform: Transform, tgt_model: torch.nn.Module, tgt_transform: Transform, map_paths: dict[str, Path], device: torch.device, save_path: Path) -> pd.DataFrame
+compute_stitching(src_model: torch.nn.Module, src_transform: Transform, tgt_model: torch.nn.Module, tgt_transform: Transform, map_paths: dict[str, Path], cut_layer: str, device: torch.device, save_path: Path) -> pd.DataFrame
 ```
 
-Source/target/stitched (one per map, incl. baselines) top-1 prediction
-agreement with the native target model, on a sample of the shared
-cluster ImageNet TEST split (unlabeled -- see module comment above).
+Top-1 accuracy and agreement with the target of source, target and every
+stitched model (one per map, incl. baselines), on one class-stratified
+sample of the labelled ImageNet VAL split (A is fitted on TRAIN).
 
 ###### `mthesis.run.resnet.run_metrics_resnet.main`
 
@@ -4089,6 +4980,63 @@ zero_fraction(x: torch.Tensor) -> np.ndarray
 
 Per-image share of exactly-zero entries (over channels x H x W).
 
+##### `mthesis.run.resnet.run_preprocessing_accuracy_resnet`
+
+ImageNet validation accuracy of the a1 and tv ResNets under each other's preprocessing.
+
+The a1 and tv checkpoints ship different inference transforms (a1: resize 235
+bicubic, tv: resize 256 bilinear, both centre crop 224), so the same token
+position covers different image content in source and target. Scoring every
+model under both transforms shows what a shared preprocessing would cost.
+
+run with: sbatch apptainer/resnet/run_preprocessing_accuracy_resnet.slurm
+
+###### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.MultiTransformDataset`
+
+```python
+MultiTransformDataset(samples: list[tuple[Path, int]], transforms: dict[str, Transform]) -> None
+```
+
+Bases: <code>[Dataset](#torch.utils.data.Dataset)[[tuple](#tuple)[[dict](#dict)[[str](#str), [Tensor](#torch.Tensor)], [int](#int)]]</code>
+
+Each image decoded once and transformed by every preprocessing, in the workers.
+
+###### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.PreprocessingAccuracyParameters`
+
+Bases: <code>[CliParameters](#mthesis.run.common.cli.CliParameters)</code>
+
+####### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.PreprocessingAccuracyParameters.max_per_class`
+
+```python
+max_per_class: PositiveInt | None = None
+```
+
+Cap on images per class, for quick checks; None scores the full split.
+
+####### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.PreprocessingAccuracyParameters.split_dir`
+
+```python
+split_dir: Path = DATA_ROOT
+```
+
+ImageNet split directory holding one folder per class wnid.
+
+###### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.count_hits`
+
+```python
+count_hits(loader: DataLoader, models: dict[str, torch.nn.Module], device: torch.device) -> dict[tuple[str, str], tuple[int, int]]
+```
+
+Top-1 and top-5 hit counts per (model, preprocessing).
+
+###### `mthesis.run.resnet.run_preprocessing_accuracy_resnet.native_preprocessing`
+
+```python
+native_preprocessing(transform: Transform, preprocessings: dict[str, Transform]) -> str
+```
+
+Name of the preprocessing identical to ``transform``.
+
 ##### `mthesis.run.resnet.run_shap_resnet`
 
 GradientShap heatmaps of the stitched concept heads, same inputs as the IG stage.
@@ -4120,6 +5068,15 @@ cut_layer: CutLayer = 3
 ```
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_shap_resnet.ShapResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
 
 ####### `mthesis.run.resnet.run_shap_resnet.ShapResnetParameters.model_names`
 
@@ -4185,6 +5142,230 @@ main(params: ShapResnetParameters) -> None
 ```
 
 Explain the IG stage's heads with GradientShap.
+
+##### `mthesis.run.resnet.run_steered_heatmaps_resnet`
+
+Heatmaps of class logits of the target ResNet, unsteered vs steered.
+
+Every val image of the image classes is explained, clean and watermarked, once
+with the plain target model and once per alpha and direction u with
+
+    f_alpha(x) = part2(part1(x) + alpha * u / |u|)[explain_class]
+
+u being a target-space concept vector (default vmean_T, vmean_fwd_ortho,
+vmean_fwd_ls) added after the cut layer, as in the model-steering sweeps, or
+the isotropic random control v_T_random of those sweeps.
+Clean images are steered with +alpha (adding the watermark), watermarked ones
+with -alpha (removing it), so each steered row is read against the unsteered
+other variant. The steering offset gets LRP's epsilon rule, so like any bias
+it keeps its own share of the relevance instead of pushing it onto the pixels.
+
+Writes ckpts/resnet/<subtree>/steered_heatmaps_<method>/<explain_class>/:
+heatmaps.npz and <direction>/<image_class>_<image>.png.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredClassLogit`
+
+```python
+SteeredClassLogit(model: nn.Module, cut_layer: str, offset: torch.Tensor, class_idx: int) -> None
+```
+
+Bases: <code>[Module](#torch.nn.Module)</code>
+
+One class logit of a ResNet whose cut-layer activations are shifted by ``offset``.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters`
+
+Bases: <code>[ResnetStageParameters](#mthesis.run.common.parameters.ResnetStageParameters)</code>
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.alphas`
+
+```python
+alphas: list[PositiveFloat] = Field(default=[0.25, 0.5, 0.75, 1.0], min_length=1)
+```
+
+Steering strengths along the unit-normalised direction: +alpha on clean, -alpha on watermarked images.
+The unsteered model is always explained too. ResNet-18 layer-3 tokens have norm ~3, so alpha >= 2
+already leaves the activation manifold.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.ckpts_dir`
+
+```python
+ckpts_dir(normalized: bool) -> Path
+```
+
+The ckpts subtree the probe/map stages share for this model pair and probe pool.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.cut_layer`
+
+```python
+cut_layer: CutLayer = 3
+```
+
+ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.directions`
+
+```python
+directions: list[str] = Field(default=DIRECTIONS, min_length=1)
+```
+
+Target-space concept vectors to steer along, e.g. vmean_T, vmean_fwd_ortho, v_T, v_T_random (control).
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.explain_classes`
+
+```python
+explain_classes: list[TruckClass] = Field(default=['tow_truck', 'garbage_truck', 'fire_engine', 'pickup', 'moving_van'], min_length=1)
+```
+
+ImageNet classes whose logits are explained, each into its own folder.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.image_classes`
+
+```python
+image_classes: list[TruckClass] = Field(default=IMAGE_CLASSES, min_length=1)
+```
+
+ImageNet val classes whose images are explained.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.image_root`
+
+```python
+image_root: Path = IMAGENET_VAL_DATA
+```
+
+ImageNet val directory holding one folder per class wnid.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.max_images`
+
+```python
+max_images: PositiveInt = 10
+```
+
+Val images per image class.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.method`
+
+```python
+method: Method = 'lrp'
+```
+
+Attribution method.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.model_names`
+
+```python
+model_names() -> tuple[str, str]
+```
+
+Source and target model names of vision_model.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.probe_pool`
+
+```python
+probe_pool: ProbePool = 'coverage'
+```
+
+Which concept the probe's two classes encode. 'coverage': watermark-covered vs uncovered tokens.
+'image': random tokens of the stamped image vs random tokens of the clean image.
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.variants`
+
+```python
+variants: list[Variant] = Field(default=['clean', 'wm'], min_length=1)
+```
+
+Image variants: clean (steered to add the watermark) and wm (steered to remove it).
+
+####### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeredHeatmapsResnetParameters.vision_model`
+
+```python
+vision_model: str = 'resnet18'
+```
+
+Name of a params/resnet/vision_model/<name>.yaml file.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.SteeringShift`
+
+```python
+SteeringShift(offset: torch.Tensor) -> None
+```
+
+Bases: <code>[Module](#torch.nn.Module)</code>
+
+Adds a fixed offset to the cut-layer activations.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.explain`
+
+```python
+explain(head: SteeredClassLogit, img: Image.Image, transform: Transform, method: Method, seed: int) -> Explanation
+```
+
+Heatmap, explained logit and top-1 class of ``head`` on ``img``.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.explain_images`
+
+```python
+explain_images(model: nn.Module, transform: Transform, directions: dict[str, np.ndarray], alphas: list[float], images: list[tuple[TruckClass, Path]], variants: list[Variant], cut_layer: str, explain_class: TruckClass, method: Method, watermark: Image.Image, out_dir: Path) -> None
+```
+
+Write one plot per (image, direction) and all heatmaps to heatmaps.npz, one row per (image, variant).
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.main`
+
+```python
+main(params: SteeredHeatmapsResnetParameters) -> None
+```
+
+Explain the target model's class logit with and without steering.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.plot_steered_grid`
+
+```python
+plot_steered_grid(rows: list[SteeredRow], explained: str, title: str, save_path: Path) -> None
+```
+
+One row per variant: input image, unsteered heatmap, one heatmap per alpha, all on one scale.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.steering_offset`
+
+```python
+steering_offset(direction: np.ndarray, alpha: float) -> torch.Tensor
+```
+
+``alpha`` times the unit-normalised direction, as in the steering sweeps.
+
+###### `mthesis.run.resnet.run_steered_heatmaps_resnet.val_images`
+
+```python
+val_images(root: Path, classes: list[TruckClass], max_images: int) -> list[tuple[TruckClass, Path]]
+```
+
+(class, path) of the first ``max_images`` val images of every class.
 
 ##### `mthesis.run.resnet.run_steering_logit_delta`
 
@@ -4357,6 +5538,222 @@ summary_table(df: pd.DataFrame) -> pd.DataFrame
 
 Mean / std / n of delta_logit per (pair, class, direction, alpha).
 
+##### `mthesis.run.resnet.run_steering_sensitivity_resnet`
+
+Own-class rank of the target ResNet as the watermark concept is steered out or in.
+
+On the ImageNet val images of class j, a unit target-space concept direction u
+is added to the cut-layer tokens with strength s, and the rank of class j among
+the target model's logits of the five truck classes (1 .. 5) is recorded:
+
+    s < 0, watermarked images:  h_wm    + s * m * u
+    s >= 0, clean images:       h_clean + s * m * u
+
+m is 1 on the tokens the watermark covers (tokens=covered) or on every token
+(tokens=all). s = 0 is scored on the watermarked images as well, as the
+reference the negative strengths start from.
+
+Run from the repo root::
+
+    python -m mthesis.run.resnet.run_steering_sensitivity_resnet vision_model=resnet18
+    python -m mthesis.run.resnet.run_steering_sensitivity_resnet tokens=all
+
+Writes ckpts/resnet/<subtree>/model_steering_sensitivity[_alltokens].{csv,png}
+(mean rank per class) and model_steering_sensitivity[_alltokens]_top1.png
+(fraction of images whose own class ranks first).
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters`
+
+Bases: <code>[ResnetStageParameters](#mthesis.run.common.parameters.ResnetStageParameters)</code>
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.ckpts_dir`
+
+```python
+ckpts_dir(normalized: bool) -> Path
+```
+
+The ckpts subtree the probe/map stages share for this model pair and probe pool.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.cut_layer`
+
+```python
+cut_layer: CutLayer = 3
+```
+
+ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.directions`
+
+```python
+directions: list[str] = Field(default=DIRECTIONS, min_length=1)
+```
+
+Target-space concept vectors, one panel each (e.g. vmean_T, vmean_fwd_<map>, v_T).
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.image_classes`
+
+```python
+image_classes: list[TruckClass] = Field(default=TRUCK_CLASSES, min_length=1)
+```
+
+ImageNet val classes; each is scored on the rank of its own class.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.image_root`
+
+```python
+image_root: Path = IMAGENET_VAL_DATA
+```
+
+ImageNet val directory holding one folder per class wnid.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.max_images`
+
+```python
+max_images: PositiveInt = 50
+```
+
+Val images per class (ImageNet has 50).
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.model_names`
+
+```python
+model_names() -> tuple[str, str]
+```
+
+Source and target model names of vision_model.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.params`
+
+```python
+params: Path = DEFAULT_PARAMS
+```
+
+extra_maps config JSON the maps were fitted with (locates e.g. A_random).
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.probe_pool`
+
+```python
+probe_pool: ProbePool = 'coverage'
+```
+
+Which concept the probe's two classes encode. 'coverage': watermark-covered vs uncovered tokens.
+'image': random tokens of the stamped image vs random tokens of the clean image.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.strengths`
+
+```python
+strengths: list[float] = Field(default=DEFAULT_STRENGTHS, min_length=1)
+```
+
+Steering strengths: negative ones act on watermarked images, the others on clean images.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.tokens`
+
+```python
+tokens: Tokens = 'covered'
+```
+
+Cut-layer tokens steered: the ones the watermark covers, or all of them.
+
+####### `mthesis.run.resnet.run_steering_sensitivity_resnet.SteeringSensitivityResnetParameters.vision_model`
+
+```python
+vision_model: str = 'resnet18'
+```
+
+Name of a params/resnet/vision_model/<name>.yaml file.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.coverage_mask`
+
+```python
+coverage_mask(img: Image.Image, watermark: Image.Image, transform: Transform, grid_hw: tuple[int, int]) -> torch.Tensor
+```
+
+(H, W) float mask of the cut-layer tokens the watermark overlaps, as the probe labels them.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.main`
+
+```python
+main(params: SteeringSensitivityResnetParameters) -> None
+```
+
+Steer the target model along every direction and rank each image's own class.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.plot_steering_sensitivity`
+
+```python
+plot_steering_sensitivity(df: pd.DataFrame, y: str, ylabel: str, ylim: tuple[float, float], title: str, save_path: Path) -> None
+```
+
+One panel per direction: mean of ``y`` per class against the steering strength.
+
+The line runs over the requested strengths (watermarked below 0, clean from 0 on).
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.steering_rows`
+
+```python
+steering_rows(model: nn.Module, transform: Transform, directions: dict[str, np.ndarray], strengths: list[float], images: list[tuple[TruckClass, Path]], cut_layer: str, tokens: Tokens, watermark: Image.Image, device: torch.device) -> pd.DataFrame
+```
+
+One row per (image, direction, strength, variant): 5-truck rank of the image's own class.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.target_directions`
+
+```python
+target_directions(params: SteeringSensitivityResnetParameters) -> dict[str, np.ndarray]
+```
+
+The requested concept vectors of the fitted pair, as flat arrays.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.token_mask`
+
+```python
+token_mask(img: Image.Image, watermark: Image.Image, transform: Transform, grid_hw: tuple[int, int], tokens: Tokens) -> torch.Tensor
+```
+
+(H, W) float mask of the steered cut-layer tokens.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.unit`
+
+```python
+unit(direction: np.ndarray) -> torch.Tensor
+```
+
+The direction as a unit-length float tensor, as in the steering sweeps.
+
+###### `mthesis.run.resnet.run_steering_sensitivity_resnet.variants`
+
+```python
+variants(strength: float) -> list[Variant]
+```
+
+Images a strength acts on; 0 is scored on both.
+
 ##### `mthesis.run.resnet.run_train_cavs_affinemaps_resnet`
 
 ResNet pipeline stage 2 (see apptainer/run_pipeline.slurm / mthesis.run.run_pipeline).
@@ -4398,6 +5795,15 @@ cut_layer: CutLayer = 3
 ```
 
 ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_train_cavs_affinemaps_resnet.TrainCavsAffineMapsResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
 
 ####### `mthesis.run.resnet.run_train_cavs_affinemaps_resnet.TrainCavsAffineMapsResnetParameters.eval_clean_neg_frac`
 
@@ -4473,6 +5879,451 @@ main(params: TrainCavsAffineMapsResnetParameters) -> None
 
 ResNet pipeline stage 2: train CAV probes and affine maps.
 
+##### `mthesis.run.resnet.run_watermark_all_classes`
+
+How the garbage-truck watermark shifts ResNet predictions over all 1000 ImageNet classes.
+
+Every ImageNet val image (all 1000 classes) is classified by the full 1000-way
+argmax of the source and target model of one vision-model pair, clean and with
+the watermark stamped at each scale s. For every class j:
+
+    delta p_j(s) = p_j^wm(s) - p_j^clean
+
+with p_j the fraction of all images predicted as j, and likewise for the mean
+softmax probability of j. If the watermark carries the garbage-truck concept,
+garbage truck is the class that gains the most.
+
+Run from the repo root::
+
+    python -m mthesis.run.resnet.run_watermark_all_classes vision_model=resnet18
+
+Writes ckpts/resnet[_tvprep]/test/watermark_all_classes/<vision_model>/
+class_shift.csv (one row per model, scale and class) and per_image_predictions.csv
+(1000-way argmax per image, model and variant).
+
+run: sbatch apptainer/resnet/watermark_all_classes.slurm
+plot: python -m mthesis.vis.confusion.plot_watermark_all_classes
+
+###### `mthesis.run.resnet.run_watermark_all_classes.StampedImages`
+
+```python
+StampedImages(paths: list[Path], transforms: dict[str, Transform], watermark: Image.Image, scales: list[float]) -> None
+```
+
+Bases: <code>[Dataset](#torch.utils.data.Dataset)[[dict](#dict)[[str](#str), [Tensor](#torch.Tensor)]]</code>
+
+Per image and model: the clean then every watermarked variant, transformed.
+
+###### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters`
+
+Bases: <code>[CliParameters](#mthesis.run.common.cli.CliParameters)</code>
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.batch_size`
+
+```python
+batch_size: PositiveInt = 32
+```
+
+Images per forward batch.
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.image_root`
+
+```python
+image_root: Path = IMAGENET_VAL_DATA
+```
+
+ImageNet val directory holding one folder per class wnid.
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.max_images`
+
+```python
+max_images: PositiveInt = 50
+```
+
+Val images per class (ImageNet has 50).
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.num_workers`
+
+```python
+num_workers: NonNegativeInt = int(os.environ.get('SLURM_CPUS_PER_TASK', '4'))
+```
+
+Data-loader processes that decode and stamp the images.
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.output_dir`
+
+```python
+output_dir: Path | None = None
+```
+
+Directory to write to (default: sweep_dir()/<vision_model>).
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.scales`
+
+```python
+scales: list[PositiveFloat] = Field(default=WATERMARK_SCALES, min_length=1)
+```
+
+Watermark scales (fraction of the image width) to stamp.
+
+####### `mthesis.run.resnet.run_watermark_all_classes.WatermarkAllClassesParameters.vision_model`
+
+```python
+vision_model: str = 'resnet18'
+```
+
+Name of a params/resnet/vision_model/<name>.yaml file.
+
+###### `mthesis.run.resnet.run_watermark_all_classes.class_shift`
+
+```python
+class_shift(preds: npt.NDArray[np.int64], prob_sums: npt.NDArray[np.float64], scales: list[float], class_names: list[str]) -> pd.DataFrame
+```
+
+Per (scale, class): share of images predicted as it and its mean softmax, clean and watermarked.
+
+###### `mthesis.run.resnet.run_watermark_all_classes.main`
+
+```python
+main(params: WatermarkAllClassesParameters) -> None
+```
+
+Classify clean and watermarked val images of all classes with source and target.
+
+###### `mthesis.run.resnet.run_watermark_all_classes.predict`
+
+```python
+predict(models: dict[str, torch.nn.Module], loader: DataLoader, n_variants: int) -> tuple[dict[str, npt.NDArray[np.int64]], dict[str, npt.NDArray[np.float64]]]
+```
+
+Per model: 1000-way argmax (images x variants) and summed softmax (variants x classes).
+
+###### `mthesis.run.resnet.run_watermark_all_classes.sweep_dir`
+
+```python
+sweep_dir() -> Path
+```
+
+Folder holding one subfolder per vision model, apart per preprocessing.
+
+###### `mthesis.run.resnet.run_watermark_all_classes.val_paths`
+
+```python
+val_paths(root: Path, max_images: int) -> list[Path]
+```
+
+The first ``max_images`` val images of every class folder under ``root``.
+
+##### `mthesis.run.resnet.run_watermark_sensitivity_resnet`
+
+How the watermark shifts the target ResNet's predictions among the truck classes.
+
+Every image of every requested class is classified by the argmax over the logits
+of those classes only, clean and with the watermark stamped at scale s. For every
+class j:
+
+    delta p_j(s) = p_j^wm(s) - p_j^clean
+
+with p_j the fraction of all images predicted as j, so a class gains when images
+of other classes flip into it. This is the quantity of
+mthesis/vis/confusion/plot_delta_prediction_frequency.py, for the target model of
+one vision-model pair.
+
+Run from the repo root::
+
+    python -m mthesis.run.resnet.run_watermark_sensitivity_resnet vision_model=resnet18
+
+Writes ckpts/resnet/<subtree>/delta_prediction_frequency_scale_sweep.csv (one row
+per image and scale) and .png.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters`
+
+Bases: <code>[ResnetStageParameters](#mthesis.run.common.parameters.ResnetStageParameters)</code>
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.batch_size`
+
+```python
+batch_size: PositiveInt = 25
+```
+
+Images per forward batch.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.cache_key`
+
+```python
+cache_key() -> str
+```
+
+Hash of every parameter that shapes the outputs.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.ckpts_dir`
+
+```python
+ckpts_dir(normalized: bool) -> Path
+```
+
+The ckpts subtree the probe/map stages share for this model pair and probe pool.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.cut_layer`
+
+```python
+cut_layer: CutLayer = 3
+```
+
+ResNet stage to cut source and graft onto target at. Baked into every activation/ckpts path.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ImageNet classes of the probe's training and eval images: 'garbage_truck' or 'trucks' (all truck classes).
+'trucks' writes to '<pool>_trucks' activation files and ckpts folders.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.image_classes`
+
+```python
+image_classes: list[TruckClass] = Field(default=TRUCK_CLASSES, min_length=1)
+```
+
+ImageNet val classes; also the classes the argmax runs over.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.image_root`
+
+```python
+image_root: Path = IMAGENET_VAL_DATA
+```
+
+ImageNet val directory holding one folder per class wnid.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.max_images`
+
+```python
+max_images: PositiveInt = 50
+```
+
+Val images per class (ImageNet has 50).
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.model_names`
+
+```python
+model_names() -> tuple[str, str]
+```
+
+Source and target model names of vision_model.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.overwrite`
+
+```python
+overwrite: bool = False
+```
+
+Rerun even when a cached result for these parameters exists.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.probe_pool`
+
+```python
+probe_pool: ProbePool = 'coverage'
+```
+
+Which concept the probe's two classes encode. 'coverage': watermark-covered vs uncovered tokens.
+'image': random tokens of the stamped image vs random tokens of the clean image.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.scales`
+
+```python
+scales: list[PositiveFloat] = Field(default=DEFAULT_SCALES, min_length=1)
+```
+
+Watermark scales (fraction of the image width) to stamp.
+
+####### `mthesis.run.resnet.run_watermark_sensitivity_resnet.WatermarkSensitivityResnetParameters.vision_model`
+
+```python
+vision_model: str = 'resnet18'
+```
+
+Name of a params/resnet/vision_model/<name>.yaml file.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.delta_frequencies`
+
+```python
+delta_frequencies(df: pd.DataFrame, classes: list[TruckClass]) -> pd.DataFrame
+```
+
+Per (scale, class j): share of all images predicted as j watermarked minus clean.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.main`
+
+```python
+main(params: WatermarkSensitivityResnetParameters) -> None
+```
+
+Classify clean and watermarked val images with the target model.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.plot_class_curves`
+
+```python
+plot_class_curves(ax: Axes, df: pd.DataFrame, x: str, y: str) -> None
+```
+
+Mean of ``y`` per (image class, ``x``): one line per class with a +-1 SEM band.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.plot_delta_frequency`
+
+```python
+plot_delta_frequency(df: pd.DataFrame, classes: list[TruckClass], save_path: Path) -> None
+```
+
+Delta p_j of the target model against the watermark scale.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.prediction_rows`
+
+```python
+prediction_rows(model: nn.Module, transform: Transform, images: list[tuple[TruckClass, Path]], classes: list[TruckClass], scales: list[float], watermark: Image.Image, batch_size: int, device: torch.device) -> pd.DataFrame
+```
+
+One row per (image, scale): predicted class clean and watermarked.
+
+###### `mthesis.run.resnet.run_watermark_sensitivity_resnet.subset_predictions`
+
+```python
+subset_predictions(model: nn.Module, transform: Transform, images: list[Image.Image], classes: list[TruckClass], device: torch.device) -> list[TruckClass]
+```
+
+Class of the highest logit among ``classes``, per image.
+
+#### `mthesis.run.run_model_alignment`
+
+Model-alignment evaluation of the fitted affine maps.
+
+Scores every requested map of the MLP and ResNet runs on reconstruction error
+and cosine similarity (test activations) and on the accuracy and agreement with
+the target of the stitched model. Writes one CSV per metric and dataset into
+``output_dir``. Finished runs stay in ``output_dir/parts`` until every CSV is
+written, so resubmitting a job that hit its time limit resumes it.
+
+Run from the repo root::
+
+    python -m mthesis.run.run_model_alignment
+
+##### `mthesis.run.run_model_alignment.ModelAlignmentParameters`
+
+Bases: <code>[StitchingParameters](#mthesis.run.run_stitching.StitchingParameters)</code>
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.maps`
+
+```python
+maps: list[str] = ['ortho', 'ls', 'cond1', 'cond5', 'cond10', 'cond30', 'random', 'identity']
+```
+
+Affine maps to evaluate; every run must have all of them.
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.mlp_roots`
+
+```python
+mlp_roots: list[Path] = [Path('ckpts/mlp_idx2'), Path('ckpts/mlp_idx3')]
+```
+
+MLP checkpoint roots holding <pair>/<concept>/<variant>/run_<i> folders.
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.mlp_variants`
+
+```python
+mlp_variants: list[str] = ['vary_data_fix_models', 'vary_data_fix_models_idx3']
+```
+
+Run folders (<variant>) to include.
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.output_dir`
+
+```python
+output_dir: Path = Path('ckpts/evaluation')
+```
+
+Folder for the CSV tables, created if missing.
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.resnet_params`
+
+```python
+resnet_params: Path = Path('params/resnet/vary_data_fix_models.json')
+```
+
+Params JSON whose extra_maps block names the ResNet extra maps.
+
+###### `mthesis.run.run_model_alignment.ModelAlignmentParameters.resnet_roots`
+
+```python
+resnet_roots: list[Path] = [Path('ckpts/resnet/cleanneg1')]
+```
+
+ResNet probe-pool folders holding <src>_<tgt>_<cut>_<cut>_<pool> folders.
+
+##### `mthesis.run.run_model_alignment.alignment`
+
+```python
+alignment(src_h5: Path, src_layer: int, tgt_h5: Path, tgt_layer: int, map_paths: dict[str, Path], maps: list[str]) -> pd.DataFrame
+```
+
+Return the test-split RMSE and cosine similarity of every requested map.
+
+##### `mthesis.run.run_model_alignment.evaluate_mlp_run`
+
+```python
+evaluate_mlp_run(run_dir: Path, maps: list[str]) -> pd.DataFrame
+```
+
+Return every metric of one MLP run.
+
+##### `mthesis.run.run_model_alignment.evaluate_resnet_run`
+
+```python
+evaluate_resnet_run(run_dir: Path, params_path: Path, maps: list[str]) -> pd.DataFrame
+```
+
+Return every metric of one ResNet run.
+
+##### `mthesis.run.run_model_alignment.join_run`
+
+```python
+join_run(stitching: pd.DataFrame, aligned: pd.DataFrame, maps: list[str], dataset: str) -> pd.DataFrame
+```
+
+Join one run's stitching and alignment rows on the map name.
+
+##### `mthesis.run.run_model_alignment.main`
+
+```python
+main(args: ModelAlignmentParameters) -> None
+```
+
+Evaluate every run and write the CSV tables.
+
+##### `mthesis.run.run_model_alignment.mlp_h5_paths`
+
+```python
+mlp_h5_paths(run_dir: Path, cfg: MlpRunConfig) -> tuple[Path, Path]
+```
+
+Return the source and target activation files of one MLP run.
+
+##### `mthesis.run.run_model_alignment.save_part`
+
+```python
+save_part(run_dir: Path, parts: Path, evaluate: Callable[[Path], pd.DataFrame]) -> None
+```
+
+Evaluate one run unless an earlier job already finished it.
+
+##### `mthesis.run.run_model_alignment.write_tables`
+
+```python
+write_tables(parts: Path, output_dir: Path) -> None
+```
+
+Write one CSV per metric and dataset from the per-run parts.
+
 #### `mthesis.run.run_pipeline`
 
 Testbed:
@@ -4538,6 +6389,14 @@ cut_layer: CutLayer = 3
 
 ResNet only: stage to cut source and graft onto target at. Baked into every activation/ckpts path,
 so runs at different cut layers never overwrite each other.
+
+###### `mthesis.run.run_pipeline.PipelineParameters.cv_classes`
+
+```python
+cv_classes: CvClasses = 'garbage_truck'
+```
+
+ResNet only: probe training and eval images from garbage truck alone or every truck class ('trucks').
 
 ###### `mthesis.run.run_pipeline.PipelineParameters.eval_clean_neg_frac`
 
@@ -4754,6 +6613,132 @@ wnid_to_idx() -> dict[str, int]
 
 WNID -> canonical ImageNet-1k class index (matches pretrained model logits).
 
+#### `mthesis.run.run_stitching`
+
+Stitching accuracy and agreement with the target for already fitted runs.
+
+Recomputes only the stitching table of the MLP and ResNet metrics stages from
+the models and affine maps on disk:
+
+* MLP: every ``<root>/<pair>/<concept>/<variant>/run_<i>`` with ``<variant>``
+  in ``mlp_variants``, on the MNIST test digits the models were trained on.
+  Stitches with A_ortho, A_ls and the extra maps of ``run_<i>_config.json``
+  and writes ``run_<i>_stitching.csv`` into the run folder.
+* ResNet: every ``<root>/<src>_<tgt>_<cut>_<cut>_<pool>`` folder, on the
+  class-stratified ImageNet val sample. Stitches with A_ls, A_ortho and the
+  extra maps of ``resnet_params`` and writes ``stitching.csv`` into the folder.
+
+Both are also collected into ``<output_dir>/stitching_{mlp,resnet}.csv``.
+
+Run from the repo root::
+
+    python -m mthesis.run.run_stitching
+    python -m mthesis.run.run_stitching resnet_roots=[]
+
+##### `mthesis.run.run_stitching.MlpRunConfig`
+
+Bases: <code>[BaseModel](#pydantic.BaseModel)</code>
+
+The fields of run_<i>_config.json stitching needs.
+
+##### `mthesis.run.run_stitching.ResnetRunConfig`
+
+Bases: <code>[BaseModel](#pydantic.BaseModel)</code>
+
+The fields of extra_maps_config.json stitching needs.
+
+##### `mthesis.run.run_stitching.StitchingParameters`
+
+Bases: <code>[CliParameters](#mthesis.run.common.cli.CliParameters)</code>
+
+###### `mthesis.run.run_stitching.StitchingParameters.mlp_roots`
+
+```python
+mlp_roots: list[Path] = [Path('ckpts/mlp_idx2'), Path('ckpts/mlp_idx3')]
+```
+
+MLP checkpoint roots holding <pair>/<concept>/<variant>/run_<i> folders.
+
+###### `mthesis.run.run_stitching.StitchingParameters.mlp_variants`
+
+```python
+mlp_variants: list[str] = ['vary_data_fix_models', 'vary_data_fix_models_idx3']
+```
+
+Run folders (<variant>) to include.
+
+###### `mthesis.run.run_stitching.StitchingParameters.output_dir`
+
+```python
+output_dir: Path = DEFAULT_OUTPUT_DIR
+```
+
+Folder for the collected stitching_{mlp,resnet}.csv tables.
+
+###### `mthesis.run.run_stitching.StitchingParameters.resnet_params`
+
+```python
+resnet_params: Path = Path('params/resnet/vary_data_fix_models.json')
+```
+
+Params JSON whose extra_maps block names the ResNet extra maps.
+
+###### `mthesis.run.run_stitching.StitchingParameters.resnet_roots`
+
+```python
+resnet_roots: list[Path] = [Path('ckpts/resnet/cleanneg1')]
+```
+
+ResNet probe-pool folders holding <src>_<tgt>_<cut>_<cut>_<pool> folders.
+
+##### `mthesis.run.run_stitching.mlp_config`
+
+```python
+mlp_config(run_dir: Path) -> MlpRunConfig
+```
+
+Load the config of one MLP run.
+
+##### `mthesis.run.run_stitching.mlp_map_paths`
+
+```python
+mlp_map_paths(run_dir: Path, cfg: MlpRunConfig) -> dict[str, Path]
+```
+
+Return {A_<name>: path} of the maps of one MLP run.
+
+##### `mthesis.run.run_stitching.mnist_test_loader`
+
+```python
+mnist_test_loader(experiment: Experiment) -> DataLoader
+```
+
+MNIST test images of the digits the models were trained on, as in get_mnist_loaders.
+
+##### `mthesis.run.run_stitching.resnet_config`
+
+```python
+resnet_config(run_dir: Path, params_path: Path) -> ResnetRunConfig
+```
+
+Load the config of one ResNet run, which must have equal cut layers.
+
+##### `mthesis.run.run_stitching.resnet_map_paths`
+
+```python
+resnet_map_paths(run_dir: Path, params_path: Path) -> dict[str, Path]
+```
+
+Return {name: path} of the maps of one ResNet run.
+
+##### `mthesis.run.run_stitching.resnet_run_dirs`
+
+```python
+resnet_run_dirs(roots: list[Path]) -> list[Path]
+```
+
+Every ResNet run folder under the given pool folders.
+
 ### `mthesis.transfer`
 
 #### `mthesis.transfer.concept_vectors`
@@ -4786,6 +6771,14 @@ Draws an isotropic gaussian direction of ``v``'s shape and rescales it to
 per-head explanation metrics (heatmap similarity, faithfulness, ...): a
 transferred vector is only meaningfully similar to the source vector if it
 beats this baseline.
+
+##### `mthesis.transfer.concept_vectors.random_transfer`
+
+```python
+random_transfer(A_random_path: Path, src_vmean_path: Path, device: torch.device) -> ConceptVector
+```
+
+``vmean_S`` forward-pushed through a random map, same as ``vmean_fwd_random``.
 
 #### `mthesis.transfer.forward_transfer`
 
@@ -5112,6 +7105,51 @@ format_model_name(model_name: str) -> str
 
 Timm name like 'resnet18.a1_in1k' -> readable label like 'ResNet-18 A1'.
 
+##### `mthesis.vis.confusion.plot_watermark_all_classes`
+
+Does the watermark shift ResNet predictions towards garbage truck more than towards any other of the 1000 classes?
+
+Rows are vision models, columns source and target. Every panel draws delta p_j(s)
+of all 1000 classes against the watermark scale in grey, garbage truck in red,
+labels the classes that gain the most at the largest scale, and gives garbage
+truck's rank among all classes per scale in the title.
+
+    RESNET_PREPROCESSING=tv uv run python -m mthesis.vis.confusion.plot_watermark_all_classes
+
+Reads class_shift.csv from mthesis/run/resnet/run_watermark_all_classes.py.
+
+###### `mthesis.vis.confusion.plot_watermark_all_classes.garbage_ranks`
+
+```python
+garbage_ranks(deltas: pd.DataFrame) -> pd.Series
+```
+
+Per scale (column): rank of garbage truck among all classes by delta, 1 = largest gain.
+
+###### `mthesis.vis.confusion.plot_watermark_all_classes.plot_panel`
+
+```python
+plot_panel(ax: Axes, shift: pd.DataFrame, metric: Metric, top: int, gap: float) -> pd.Series
+```
+
+Every class's delta against the scale; returns garbage truck's rank per scale.
+
+###### `mthesis.vis.confusion.plot_watermark_all_classes.plot_watermark_all_classes`
+
+```python
+plot_watermark_all_classes(vision_models: list[str], metric: Metric, top: int, base_dir: Path) -> Path
+```
+
+One row per vision model, one column per source/target model.
+
+###### `mthesis.vis.confusion.plot_watermark_all_classes.spread`
+
+```python
+spread(values: list[float], gap: float) -> list[float]
+```
+
+Push sorted label positions at least ``gap`` apart, keeping their order.
+
 #### `mthesis.vis.explanation_plots`
 
 Figures for the explanation outputs of one experiment configuration.
@@ -5297,9 +7335,8 @@ ResNet-specific panels:
   * the two tow-truck steering metrics (accuracy and garbage-truck rank vs alpha).
 
 The "Model Accuracy" bars (section 3) plot full 1000-way ImageNet top-1
-accuracy on the shared cluster TEST split (see
-:func:`mthesis.metrics.resnet_eval.resnet_multiclass_accuracy`), not garbage-truck
-recognition -- that narrower clean/watermark breakdown is its own table.
+accuracy, not garbage-truck recognition -- that narrower clean/watermark
+breakdown is its own table.
 
 The figure is organised into the four sections of the experiment:
 
