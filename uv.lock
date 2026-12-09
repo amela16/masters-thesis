@@ -1195,7 +1195,7 @@ wheels = [
 
 [[package]]
 name = "mthesis"
-version = "0.10.1"
+version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "datasets" },
