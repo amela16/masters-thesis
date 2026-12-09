@@ -1,0 +1,10 @@
+models:
+  source:
+    architecture: resnet18
+    model_name: resnet18.tv_in1k
+    pretrained: true
+
+  target:
+    architecture: resnet18
+    model_name: resnet18.a1_in1k
+    pretrained: true

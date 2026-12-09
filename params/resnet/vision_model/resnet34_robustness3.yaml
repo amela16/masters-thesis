@@ -1,0 +1,10 @@
+models:
+  source:
+    architecture: resnet34
+    model_name: resnet34.a1_in1k
+    pretrained: true
+
+  target:
+    architecture: resnet34
+    model_name: resnet34.a3_in1k
+    pretrained: true

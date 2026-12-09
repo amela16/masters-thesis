@@ -1,0 +1,27 @@
+{
+    "extra_maps": {
+        "cond1": {
+            "type": "cond",
+            "cond_target": 1.0
+        },
+        "cond5": {
+            "type": "cond",
+            "cond_target": 5.0
+        },
+        "cond10": {
+            "type": "cond",
+            "cond_target": 10.0
+        },
+        "cond30": {
+            "type": "cond",
+            "cond_target": 30.0
+        },
+        "random": {
+            "type": "random",
+            "seed": 0
+        },
+        "identity": {
+            "type": "identity"
+        }
+    }
+}

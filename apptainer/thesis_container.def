@@ -1,0 +1,15 @@
+Bootstrap: docker
+From: python:3.14
+
+%files
+    $PWD/../pyproject.toml pyproject.toml
+
+%post
+    chmod 1777 /tmp  # allows apt inside the container on the cluster
+    pip install --no-cache-dir --root-user-action=ignore uv
+    # The cluster driver only supports CUDA 12.9, but PyPI torch is built against
+    # CUDA 13, so torch and torchvision must come from the cu129 wheel index.
+    uv pip install --system --no-cache --torch-backend cu129 -r pyproject.toml
+
+%test
+    python -c "import torch; print('torch', torch.__version__, 'cuda build', torch.version.cuda)"

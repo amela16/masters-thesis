@@ -1,0 +1,43 @@
+---
+name: Release
+on:
+  push:
+    branches: [main]
+env:
+  # torch ships no cp315 wheels yet; uv would otherwise pick the newest CPython.
+  UV_PYTHON: "3.14"
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref_name }}
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+      - name: Install dependencies
+        run: |
+          uv python install
+          uv sync --dev
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      # Commits without the pre-commit hook leave docs/api.md stale.
+      - name: Regenerate API docs
+        run: |
+          uv run griffe2md mthesis -o docs/api.md
+          git add docs/api.md
+          git diff --cached --quiet || git commit -m "docs: regenerate api docs"
+      # Bumps the version, tags, updates CHANGELOG.md and creates the GitHub
+      # release; pushes the docs commit along with it.
+      - name: Semantic release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: uv run semantic-release version && git push origin HEAD

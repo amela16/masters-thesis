@@ -1,0 +1,829 @@
+{
+  "err-alpha-max-mlp": {
+    "name": "err-alpha-max-mlp",
+    "argv": [
+      "arch=mlp",
+      "alpha_max=1"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'alpha_max=1']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: alpha_max [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-alpha-max-not-positive": {
+    "name": "err-alpha-max-not-positive",
+    "argv": [
+      "arch=resnet",
+      "alpha_max=0"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'alpha_max=0']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "alpha_max",
+      "  Input should be greater than 0 [type=greater_than, input_value=0, input_type=int]"
+    ]
+  },
+  "err-bad-arch": {
+    "name": "err-bad-arch",
+    "argv": [
+      "arch=cnn"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=cnn']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "arch",
+      "  Input should be 'mlp' or 'resnet' [type=literal_error, input_value='cnn', input_type=str]"
+    ]
+  },
+  "err-bad-cut-layer": {
+    "name": "err-bad-cut-layer",
+    "argv": [
+      "arch=resnet",
+      "cut_layer=5"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'cut_layer=5']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "cut_layer",
+      "  Input should be 2, 3 or 4 [type=literal_error, input_value=5, input_type=int]"
+    ]
+  },
+  "err-bad-cv-classes": {
+    "name": "err-bad-cv-classes",
+    "argv": [
+      "arch=resnet",
+      "cv_classes=cars"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'cv_classes=cars']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "cv_classes",
+      "  Input should be 'garbage_truck' or 'trucks' [type=literal_error, input_value='cars', input_type=str]"
+    ]
+  },
+  "err-bad-probe-pool": {
+    "name": "err-bad-probe-pool",
+    "argv": [
+      "arch=resnet",
+      "probe_pool=token"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'probe_pool=token']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "probe_pool",
+      "  Input should be 'coverage' or 'image' [type=literal_error, input_value='token', input_type=str]"
+    ]
+  },
+  "err-clean-neg-frac-mlp": {
+    "name": "err-clean-neg-frac-mlp",
+    "argv": [
+      "arch=mlp",
+      "clean_neg_frac=0"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'clean_neg_frac=0']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: clean_neg_frac [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-clean-neg-frac-range": {
+    "name": "err-clean-neg-frac-range",
+    "argv": [
+      "arch=resnet",
+      "clean_neg_frac=2"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'clean_neg_frac=2']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "clean_neg_frac",
+      "  Input should be less than or equal to 1 [type=less_than_equal, input_value=2, input_type=int]"
+    ]
+  },
+  "err-concept-all-resnet": {
+    "name": "err-concept-all-resnet",
+    "argv": [
+      "arch=resnet",
+      "concept=all"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'concept=all']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, concept 'all' invalid for resnet: ('watermark',) [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-concept-unknown-mlp": {
+    "name": "err-concept-unknown-mlp",
+    "argv": [
+      "arch=mlp",
+      "concept=watermark"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'concept=watermark']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, concept 'watermark' invalid for mlp: ('zero_vs_one', 'loop_vs_noloop', 'all') [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-cv-classes-mlp": {
+    "name": "err-cv-classes-mlp",
+    "argv": [
+      "arch=mlp",
+      "cv_classes=trucks"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'cv_classes=trucks']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: cv_classes [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-eval-clean-neg-frac-mlp": {
+    "name": "err-eval-clean-neg-frac-mlp",
+    "argv": [
+      "arch=mlp",
+      "eval_clean_neg_frac=0"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'eval_clean_neg_frac=0']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: eval_clean_neg_frac [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-eval-clean-neg-frac-range": {
+    "name": "err-eval-clean-neg-frac-range",
+    "argv": [
+      "arch=resnet",
+      "eval_clean_neg_frac=2"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=resnet', 'eval_clean_neg_frac=2']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "eval_clean_neg_frac",
+      "  Input should be less than or equal to 1 [type=less_than_equal, input_value=2, input_type=int]"
+    ]
+  },
+  "err-eval-probe-pool-mlp": {
+    "name": "err-eval-probe-pool-mlp",
+    "argv": [
+      "arch=mlp",
+      "eval_probe_pool=image"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'eval_probe_pool=image']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: eval_probe_pool [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-explain-maps-mlp": {
+    "name": "err-explain-maps-mlp",
+    "argv": [
+      "arch=mlp",
+      "explain_maps=[ls]"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'explain_maps=[ls]']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: explain_maps [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-explain-refs-mlp": {
+    "name": "err-explain-refs-mlp",
+    "argv": [
+      "arch=mlp",
+      "explain_refs=[src]"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'explain_refs=[src]']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: explain_refs [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-explain-rules-mlp": {
+    "name": "err-explain-rules-mlp",
+    "argv": [
+      "arch=mlp",
+      "explain_rules=[fwd]"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'explain_rules=[fwd]']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: explain_rules [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-force-regen-a-mlp": {
+    "name": "err-force-regen-a-mlp",
+    "argv": [
+      "arch=mlp",
+      "force_regen_a=true"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'force_regen_a=true']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: force_regen_a [type=value_error, input_value={'overwrite': False, 'arc..._a': True, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-guard-order": {
+    "name": "err-guard-order",
+    "argv": [
+      "arch=mlp",
+      "steer_maps=[ls]",
+      "alpha_max=-1"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'steer_maps=[ls]', 'alpha_max=-1']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "alpha_max",
+      "  Input should be greater than 0 [type=greater_than, input_value=-1, input_type=int]"
+    ]
+  },
+  "err-no-arch": {
+    "name": "err-no-arch",
+    "argv": [],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: []",
+      "ValueError: Missing required overrides: arch=<mlp|resnet> (--help lists every key)"
+    ]
+  },
+  "err-only-no-match": {
+    "name": "err-only-no-match",
+    "argv": [
+      "arch=mlp",
+      "only=nope"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'only=nope']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, only 'nope' matches no mlp stage [type=value_error, input_value={'overwrite': False, 'arc...: False, 'only': 'nope'}, input_type=dict]"
+    ]
+  },
+  "err-probe-pool-mlp": {
+    "name": "err-probe-pool-mlp",
+    "argv": [
+      "arch=mlp",
+      "probe_pool=image"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'probe_pool=image']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: probe_pool [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "err-steer-maps-mlp": {
+    "name": "err-steer-maps-mlp",
+    "argv": [
+      "arch=mlp",
+      "steer_maps=[ls]"
+    ],
+    "exit_code": 1,
+    "stages": [],
+    "stdout": [],
+    "stderr": [
+      "Error executing job with overrides: ['arch=mlp', 'steer_maps=[ls]']",
+      "pydantic_core._pydantic_core.ValidationError: 1 validation error for PipelineParameters",
+      "  Value error, ResNet only: steer_maps [type=value_error, input_value={'overwrite': False, 'arc...a': False, 'only': None}, input_type=dict]"
+    ]
+  },
+  "mlp-all-flags": {
+    "name": "mlp-all-flags",
+    "argv": [
+      "arch=mlp",
+      "model_variant=mlp_64_32_16_robustness:mlp_256_128_64_robustness",
+      "concept=zero_vs_one",
+      "params_path=params/mlp/fix_data_vary_models.json",
+      "add_artifact=true",
+      "normalize_a=true"
+    ],
+    "exit_code": 0,
+    "stages": [
+      {
+        "stage": "TrainMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true,
+          "add_artifact": true
+        }
+      },
+      {
+        "stage": "GenerateActivationsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true,
+          "add_artifact": true
+        }
+      },
+      {
+        "stage": "TrainCavsAffineMapsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true
+        }
+      },
+      {
+        "stage": "MetricsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true,
+          "add_artifact": true
+        }
+      },
+      {
+        "stage": "ExplainMethodsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true,
+          "add_artifact": true,
+          "n_per_class": 5,
+          "ig_steps": 128,
+          "faith_steps": 48,
+          "runs": null
+        }
+      },
+      {
+        "stage": "MetricsPlotsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/fix_data_vary_models.json",
+          "experiment": "zero_vs_one",
+          "src_arch": "mlp_64_32_16_robustness",
+          "tgt_arch": "mlp_256_128_64_robustness",
+          "ckpts_root": "ckpts",
+          "normalize_a": true,
+          "splits": [
+            "train",
+            "val",
+            "test"
+          ]
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": []
+  },
+  "mlp-defaults": {
+    "name": "mlp-defaults",
+    "argv": [
+      "arch=mlp"
+    ],
+    "exit_code": 0,
+    "stages": [
+      {
+        "stage": "TrainMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "GenerateActivationsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "TrainCavsAffineMapsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false
+        }
+      },
+      {
+        "stage": "MetricsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "ExplainMethodsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false,
+          "n_per_class": 5,
+          "ig_steps": 128,
+          "faith_steps": 48,
+          "runs": null
+        }
+      },
+      {
+        "stage": "MetricsPlotsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "splits": [
+            "train",
+            "val",
+            "test"
+          ]
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": []
+  },
+  "mlp-only-metrics": {
+    "name": "mlp-only-metrics",
+    "argv": [
+      "arch=mlp",
+      "only=metrics"
+    ],
+    "exit_code": 0,
+    "stages": [
+      {
+        "stage": "MetricsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "MetricsPlotsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "splits": [
+            "train",
+            "val",
+            "test"
+          ]
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": []
+  },
+  "mlp-stage-failure": {
+    "name": "mlp-stage-failure",
+    "argv": [
+      "arch=mlp"
+    ],
+    "exit_code": 1,
+    "stages": [
+      {
+        "stage": "TrainMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "GenerateActivationsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      },
+      {
+        "stage": "TrainCavsAffineMapsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false
+        }
+      },
+      {
+        "stage": "MetricsMlpStage",
+        "params": {
+          "overwrite": false,
+          "params_path": "params/mlp/vary_data_fix_models.json",
+          "experiment": "all",
+          "src_arch": "mlp_128_64_32",
+          "tgt_arch": "mlp_128_64_32",
+          "ckpts_root": "ckpts",
+          "normalize_a": false,
+          "add_artifact": false
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": [
+      "Stage MetricsMlpStage failed: stub failure"
+    ]
+  },
+  "resnet-all-flags": {
+    "name": "resnet-all-flags",
+    "argv": [
+      "arch=resnet",
+      "cut_layer=4",
+      "normalize_a=true",
+      "probe_pool=image",
+      "clean_neg_frac=0.75",
+      "eval_probe_pool=coverage",
+      "eval_clean_neg_frac=1.0",
+      "cv_classes=trucks",
+      "steer_maps=[ls]",
+      "explain_maps=[ls]",
+      "explain_rules=[fwd]",
+      "explain_refs=[tgt]",
+      "alpha_max=149",
+      "force_regen_a=true"
+    ],
+    "exit_code": 0,
+    "stages": [
+      {
+        "stage": "GenerateActivationsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 4,
+          "probe_pool": "image",
+          "clean_neg_frac": 0.75,
+          "cv_classes": "trucks",
+          "eval_probe_pool": "coverage",
+          "eval_clean_neg_frac": 1.0,
+          "force_regen_a": true
+        }
+      },
+      {
+        "stage": "TrainCavsAffineMapsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 4,
+          "probe_pool": "image",
+          "clean_neg_frac": 0.75,
+          "cv_classes": "trucks",
+          "eval_probe_pool": "coverage",
+          "eval_clean_neg_frac": 1.0,
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": true
+        }
+      },
+      {
+        "stage": "MetricsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 4,
+          "probe_pool": "image",
+          "clean_neg_frac": 0.75,
+          "cv_classes": "trucks",
+          "eval_probe_pool": "coverage",
+          "eval_clean_neg_frac": 1.0,
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": true,
+          "steer_maps": [
+            "ls"
+          ],
+          "alpha_max": 149.0
+        }
+      },
+      {
+        "stage": "ExplainMethodsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 4,
+          "probe_pool": "image",
+          "clean_neg_frac": 0.75,
+          "cv_classes": "trucks",
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": true,
+          "maps": [
+            "ls"
+          ],
+          "rules": [
+            "fwd"
+          ],
+          "refs": [
+            "tgt"
+          ]
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": []
+  },
+  "resnet-defaults": {
+    "name": "resnet-defaults",
+    "argv": [
+      "arch=resnet"
+    ],
+    "exit_code": 0,
+    "stages": [
+      {
+        "stage": "GenerateActivationsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 3,
+          "probe_pool": "coverage",
+          "clean_neg_frac": 1.0,
+          "cv_classes": "garbage_truck",
+          "eval_probe_pool": null,
+          "eval_clean_neg_frac": null,
+          "force_regen_a": false
+        }
+      },
+      {
+        "stage": "TrainCavsAffineMapsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 3,
+          "probe_pool": "coverage",
+          "clean_neg_frac": 1.0,
+          "cv_classes": "garbage_truck",
+          "eval_probe_pool": null,
+          "eval_clean_neg_frac": null,
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": false
+        }
+      },
+      {
+        "stage": "MetricsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 3,
+          "probe_pool": "coverage",
+          "clean_neg_frac": 1.0,
+          "cv_classes": "garbage_truck",
+          "eval_probe_pool": null,
+          "eval_clean_neg_frac": null,
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": false,
+          "steer_maps": null,
+          "alpha_max": 149.0
+        }
+      },
+      {
+        "stage": "ExplainMethodsResnetStage",
+        "params": {
+          "overwrite": false,
+          "vision_model": "resnet18",
+          "cut_layer": 3,
+          "probe_pool": "coverage",
+          "clean_neg_frac": 1.0,
+          "cv_classes": "garbage_truck",
+          "params_path": "params/resnet/vary_data_fix_models.json",
+          "normalize_a": false,
+          "maps": null,
+          "rules": [
+            "fwd",
+            "geo"
+          ],
+          "refs": [
+            "src",
+            "tgt",
+            "identity",
+            "rand"
+          ]
+        }
+      }
+    ],
+    "stdout": [],
+    "stderr": []
+  }
+}

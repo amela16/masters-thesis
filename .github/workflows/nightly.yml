@@ -1,0 +1,40 @@
+---
+name: Nightly Mutation Tests
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+env:
+  # torch ships no cp315 wheels yet; uv would otherwise pick the newest CPython.
+  UV_PYTHON: "3.14"
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.2.0
+      - name: Set up dependencies
+        run: |
+          uv python install
+          uv sync --all-extras --dev
+          uv pip install mutmut
+      - name: Restore mutation progress
+        uses: actions/cache/restore@v6
+        with:
+          path: mutants
+          key: mutmut-${{ github.run_id }}
+          restore-keys: mutmut-
+      - name: Run mutmut
+        # mutmut's per-mutant CPU-time limit counts every torch thread. A full
+        # run exceeds the 6h job limit, so stop early and resume from the cache.
+        env:
+          OMP_NUM_THREADS: "1"
+        run: timeout 330m uv run mutmut run || [ $? -eq 124 ]
+      - name: Save mutation progress
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: mutants
+          key: mutmut-${{ github.run_id }}

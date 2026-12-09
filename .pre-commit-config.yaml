@@ -1,0 +1,49 @@
+---
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+repos:
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.37.1
+    hooks:
+      - id: yamllint
+        args: [-d, "{extends: relaxed, rules: {line-length: disable}}"]
+  # Local hooks run the locked versions from uv.lock, and mypy sees the
+  # project's dependencies instead of an isolated env without them.
+  # They check the whole repo, and also when only the tool config
+  # (pyproject.toml) or dependency versions (uv.lock) change.
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check --fix
+        language: system
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: pyright
+        name: pyright
+        entry: uv run pyright
+        language: system
+        files: (\.py|^pyproject\.toml|^uv\.lock)$
+        pass_filenames: false
+      - id: commitizen
+        name: conventional commit message
+        entry: uv run cz check --allow-abort --commit-msg-file
+        language: system
+        stages: [commit-msg]
+      - id: no-agent-coauthor
+        name: no AI agent attribution
+        language: pygrep
+        entry: '(?i)^(co-authored-by:.*(claude|anthropic|copilot|openai|chatgpt|codex|gemini|cursor|devin|aider|codeium|windsurf|\bgpt)|.*generated with \[?(claude|copilot|cursor|codex|aider))'
+        stages: [commit-msg]

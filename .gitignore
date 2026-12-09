@@ -1,0 +1,55 @@
+# Alles ignorieren
+*
+
+# Aber Ordnerstruktur erlauben
+!*/
+
+# ckpts und dessen Inhalt explizit ignorieren)
+ckpts/
+ckpts/**
+
+# Python-Dateien erlauben
+!*.py
+
+# SLURM-Dateien erlauben
+!*.slurm
+
+# JSON erlauben
+!*.json
+
+# YAML erlauben (vision_model architecture configs)
+!*.yaml
+
+# Optional: README erlauben
+!README.md
+
+# Agent instructions; CLAUDE.md is a symlink to AGENTS.md
+!AGENTS.md
+!CLAUDE.md
+
+# Changelog written by python-semantic-release
+!CHANGELOG.md
+
+# Optional: Gitignore selbst erlauben
+!.gitignore
+
+# Environment-Definition erlauben (Container wird daraus gebaut;
+# das gebaute .sif-Image selbst bleibt ignoriert)
+!pyproject.toml
+!uv.lock
+!apptainer/thesis_container.def
+!apptainer/build.sh
+
+# Golden recordings, re-recorded with --record.
+!test/golden/*.json
+!test/golden/*/*.json
+multirun/
+
+# CI workflows
+!.github/workflows/*.yml
+
+# Generated API docs, kept in sync by the api-docs pre-commit hook
+!docs/api.md
+
+# mutmut working copy
+mutants/

@@ -1,0 +1,52 @@
+{
+    "folder_dir": "clever_hans_idx2",
+    "src_layer_idx": 2,
+    "tgt_layer_idx": 2,
+    "centered": false,
+    "src_model_data_seeds": [
+        42
+    ],
+    "tgt_model_data_seeds": [
+        42
+    ],
+    "A_data_seeds": [
+        42
+    ],
+    "src_clf_data_seeds": [
+        42
+    ],
+    "tgt_clf_data_seeds": [
+        42
+    ],
+    "src_model_seeds": [
+        6322
+    ],
+    "tgt_model_seeds": [
+        2773
+    ],
+    "extra_maps": {
+        "cond1": {
+            "type": "cond",
+            "cond_target": 1.0
+        },
+        "cond5": {
+            "type": "cond",
+            "cond_target": 5.0
+        },
+        "cond10": {
+            "type": "cond",
+            "cond_target": 10.0
+        },
+        "cond30": {
+            "type": "cond",
+            "cond_target": 30.0
+        },
+        "random": {
+            "type": "random",
+            "seed": 0
+        },
+        "identity": {
+            "type": "identity"
+        }
+    }
+}
